@@ -1,6 +1,7 @@
 CREATE TABLE users (
-    id            BIGSERIAL PRIMARY KEY,
-    username      TEXT        NOT NULL UNIQUE,
-    password_hash TEXT        NOT NULL,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    id           BIGSERIAL PRIMARY KEY,
+    display_name TEXT        NOT NULL,
+    public_key   BYTEA       NOT NULL,
+    token_hash   BYTEA       NOT NULL UNIQUE,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
