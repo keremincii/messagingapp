@@ -19,6 +19,8 @@ func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("POST /register", s.register)
+	mux.HandleFunc("GET /me", s.requireAuth(s.me))
+	mux.HandleFunc("GET /users/{id}", s.requireAuth(s.userByID))
 	return mux
 }
 
