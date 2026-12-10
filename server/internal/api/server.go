@@ -21,6 +21,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /register", s.register)
 	mux.HandleFunc("GET /me", s.requireAuth(s.me))
 	mux.HandleFunc("GET /users/{id}", s.requireAuth(s.userByID))
+	mux.HandleFunc("POST /messages", s.requireAuth(s.sendMessage))
+	mux.HandleFunc("GET /messages", s.requireAuth(s.listMessages))
 	return mux
 }
 
