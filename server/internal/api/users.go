@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -49,4 +50,40 @@ func (s *Server) userByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.getUser(w, r, id)
+}
+
+// GET /users?q=ali: isimle kullanıcı arama (yeni sohbet başlatmak için).
+func (s *Server) searchUsers(w http.ResponseWriter, r *http.Request) {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if q == "" {
+		http.Error(w, "q required", http.StatusBadRequest)
+		return
+	}
+
+	rows, _ := s.db.Query(r.Context(),
+		`SELECT id, display_name, public_key, last_seen
+		   FROM users
+		  WHERE display_name ILIKE '%' || $1 || '%' AND id <> $2
+		  ORDER BY display_name
+		  LIMIT 20`,
+		escapeLike(q), userID(r),
+	)
+	users, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (user, error) {
+		var u user
+		err := row.Scan(&u.ID, &u.DisplayName, &u.PublicKey, &u.LastSeen)
+		u.Online = s.hub.isOnline(u.ID)
+		return u, err
+	})
+	if err != nil {
+		log.Println("search users:", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, users)
+}
+
+// escapeLike, kullanıcının yazdığı % ve _ karakterlerini joker değil düz
+// karakter yapar. Yoksa "%" araması herkesi döndürürdü.
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
