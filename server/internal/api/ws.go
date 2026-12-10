@@ -2,10 +2,12 @@
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
 )
 
 const pingInterval = 30 * time.Second
@@ -21,12 +23,26 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	}
 	defer c.CloseNow()
 
-	s.hub.add(me, c)
-	defer s.hub.remove(me, c)
+	if s.hub.add(me, c) {
+		s.hub.broadcast(me, event{Type: "presence", UserID: me, Online: ptr(true)})
+	}
+	defer s.disconnected(me, c)
 
-	// Şimdilik istemciden mesaj beklemiyoruz. CloseRead gelen kontrol
-	// çerçevelerini işler ve bağlantı kapanınca ctx'i iptal eder.
-	ctx := c.CloseRead(r.Context())
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+
+	// Okuma döngüsü ayrı goroutine'de: telefondan gelen olayları işler.
+	// Bağlantı koparsa Read hata verir, cancel() ile ping döngüsü de biter.
+	go func() {
+		defer cancel()
+		for {
+			var in clientEvent
+			if err := wsjson.Read(ctx, c, &in); err != nil {
+				return
+			}
+			s.handleClientEvent(ctx, me, in)
+		}
+	}()
 
 	t := time.NewTicker(pingInterval)
 	defer t.Stop()
@@ -36,12 +52,59 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-t.C:
 			// Ölü bağlantıları (ör. telefonun interneti kesildi) yakalamak için ping.
-			pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			pctx, pcancel := context.WithTimeout(ctx, 10*time.Second)
 			err := c.Ping(pctx)
-			cancel()
+			pcancel()
 			if err != nil {
 				return
 			}
 		}
 	}
 }
+
+// disconnected, bağlantı kapanınca çalışır. Kullanıcının son bağlantısıysa
+// son görülme zamanını kaydeder ve herkese "çevrimdışı oldu" der.
+func (s *Server) disconnected(me int64, c *websocket.Conn) {
+	if !s.hub.remove(me, c) {
+		return
+	}
+	// İsteğin context'i iptal olmuş olabilir, bu yüzden yeni bir context.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	var lastSeen time.Time
+	err := s.db.QueryRow(ctx,
+		`UPDATE users SET last_seen = now() WHERE id = $1 RETURNING last_seen`, me,
+	).Scan(&lastSeen)
+	if err != nil {
+		log.Println("last_seen:", err)
+		return
+	}
+	s.hub.broadcast(me, event{Type: "presence", UserID: me, Online: ptr(false), LastSeen: &lastSeen})
+}
+
+func (s *Server) handleClientEvent(ctx context.Context, me int64, in clientEvent) {
+	switch in.Type {
+	case "read":
+		s.markRead(ctx, me, in.With, in.UpTo)
+	}
+}
+
+// markRead: "with" kullanıcısının bana gönderdiği, upTo'ya kadarki
+// mesajları okundu yapar ve gönderene haber verir (mavi tik).
+func (s *Server) markRead(ctx context.Context, me, with, upTo int64) {
+	tag, err := s.db.Exec(ctx,
+		`UPDATE messages SET read_at = now()
+		  WHERE sender_id = $1 AND receiver_id = $2 AND id <= $3 AND read_at IS NULL`,
+		with, me, upTo,
+	)
+	if err != nil {
+		log.Println("mark read:", err)
+		return
+	}
+	if tag.RowsAffected() > 0 {
+		s.hub.send(with, event{Type: "read", UserID: me, UpTo: upTo})
+	}
+}
+
+func ptr[T any](v T) *T { return &v }

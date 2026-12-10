@@ -20,25 +20,39 @@ func newHub() *hub {
 	return &hub{conns: make(map[int64]map[*websocket.Conn]struct{})}
 }
 
-func (h *hub) add(userID int64, c *websocket.Conn) {
+// add bağlantıyı kaydeder. Kullanıcının ilk bağlantısıysa true döner
+// (yani kullanıcı az önce çevrimiçi oldu).
+func (h *hub) add(userID int64, c *websocket.Conn) (cameOnline bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.conns[userID] == nil {
 		h.conns[userID] = make(map[*websocket.Conn]struct{})
+		cameOnline = true
 	}
 	h.conns[userID][c] = struct{}{}
+	return cameOnline
 }
 
-func (h *hub) remove(userID int64, c *websocket.Conn) {
+// remove bağlantıyı siler. Kullanıcının son bağlantısıysa true döner
+// (yani kullanıcı az önce çevrimdışı oldu).
+func (h *hub) remove(userID int64, c *websocket.Conn) (wentOffline bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.conns[userID], c)
 	if len(h.conns[userID]) == 0 {
 		delete(h.conns, userID)
+		return true
 	}
+	return false
 }
 
-// send, olayı kullanıcının açık olan bütün bağlantılarına yollar.
+func (h *hub) isOnline(userID int64) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.conns[userID]) > 0
+}
+
+// send, olayı tek bir kullanıcının açık olan bütün bağlantılarına yollar.
 // Kullanıcı çevrimdışıysa hiçbir şey yapmaz; mesaj zaten veritabanında,
 // telefon bağlanınca GET /messages ile çeker.
 func (h *hub) send(userID int64, v any) {
@@ -48,7 +62,27 @@ func (h *hub) send(userID int64, v any) {
 		targets = append(targets, c)
 	}
 	h.mu.Unlock()
+	write(targets, v)
+}
 
+// broadcast, olayı except dışındaki bütün çevrimiçi kullanıcılara yollar.
+func (h *hub) broadcast(except int64, v any) {
+	h.mu.Lock()
+	var targets []*websocket.Conn
+	for id, cs := range h.conns {
+		if id == except {
+			continue
+		}
+		for c := range cs {
+			targets = append(targets, c)
+		}
+	}
+	h.mu.Unlock()
+	write(targets, v)
+}
+
+// write kilit dışında çalışır: yavaş bir telefon bütün sunucuyu bekletmesin.
+func write(targets []*websocket.Conn, v any) {
 	for _, c := range targets {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		wsjson.Write(ctx, c, v)
@@ -56,8 +90,22 @@ func (h *hub) send(userID int64, v any) {
 	}
 }
 
-// event, WebSocket üzerinden giden her şeyin zarfı.
+// event, sunucudan telefona giden her şeyin zarfı.
+// Type'a göre ilgili alanlar dolu olur, diğerleri JSON'a hiç yazılmaz.
 type event struct {
-	Type    string   `json:"type"`
-	Message *message `json:"message,omitempty"`
+	Type string `json:"type"` // "message" | "read" | "presence"
+
+	Message *message `json:"message,omitempty"` // message
+
+	UserID   int64      `json:"user_id,omitempty"`   // read: okuyan, presence: durumu değişen
+	UpTo     int64      `json:"up_to,omitempty"`     // read: bu id'ye kadar okundu
+	Online   *bool      `json:"online,omitempty"`    // presence
+	LastSeen *time.Time `json:"last_seen,omitempty"` // presence (çevrimdışı olunca)
+}
+
+// clientEvent, telefondan sunucuya gelen olay.
+type clientEvent struct {
+	Type string `json:"type"`  // şimdilik sadece "read"
+	With int64  `json:"with"`  // kimin mesajlarını okudum
+	UpTo int64  `json:"up_to"` // hangi id'ye kadar
 }

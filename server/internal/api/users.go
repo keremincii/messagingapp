@@ -5,21 +5,25 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
 
 type user struct {
-	ID          int64  `json:"id"`
-	DisplayName string `json:"display_name"`
-	PublicKey   []byte `json:"public_key"`
+	ID          int64      `json:"id"`
+	DisplayName string     `json:"display_name"`
+	PublicKey   []byte     `json:"public_key"`
+	Online      bool       `json:"online"`
+	LastSeen    *time.Time `json:"last_seen"` // hiç bağlanmadıysa null
 }
 
 func (s *Server) getUser(w http.ResponseWriter, r *http.Request, id int64) {
 	var u user
 	err := s.db.QueryRow(r.Context(),
-		`SELECT id, display_name, public_key FROM users WHERE id = $1`, id,
-	).Scan(&u.ID, &u.DisplayName, &u.PublicKey)
+		`SELECT id, display_name, public_key, last_seen FROM users WHERE id = $1`, id,
+	).Scan(&u.ID, &u.DisplayName, &u.PublicKey, &u.LastSeen)
+	u.Online = s.hub.isOnline(id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.Error(w, "user not found", http.StatusNotFound)
 		return
