@@ -8,11 +8,12 @@ import (
 )
 
 type Server struct {
-	db *pgxpool.Pool
+	db  *pgxpool.Pool
+	hub *hub
 }
 
 func New(db *pgxpool.Pool) *Server {
-	return &Server{db: db}
+	return &Server{db: db, hub: newHub()}
 }
 
 func (s *Server) Routes() http.Handler {
@@ -23,6 +24,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /users/{id}", s.requireAuth(s.userByID))
 	mux.HandleFunc("POST /messages", s.requireAuth(s.sendMessage))
 	mux.HandleFunc("GET /messages", s.requireAuth(s.listMessages))
+	mux.HandleFunc("GET /ws", s.requireAuth(s.serveWS))
 	return mux
 }
 

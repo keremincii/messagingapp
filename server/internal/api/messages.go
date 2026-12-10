@@ -62,6 +62,11 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusCreated, m)
+
+	// Alıcı çevrimiçiyse anında ilet (alıcının kopyasıyla).
+	forReceiver := m
+	forReceiver.Body = req.BodyForReceiver
+	go s.hub.send(req.ReceiverID, event{Type: "message", Message: &forReceiver})
 }
 
 // GET /messages?with={id}&after={id}: iki kişi arasındaki sohbet, eskiden yeniye.
