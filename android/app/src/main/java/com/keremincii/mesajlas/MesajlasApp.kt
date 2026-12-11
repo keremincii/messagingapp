@@ -1,0 +1,48 @@
+package com.keremincii.mesajlas
+
+import android.app.Application
+import com.keremincii.mesajlas.data.Api
+import com.keremincii.mesajlas.data.Crypto
+import com.keremincii.mesajlas.data.Session
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+
+/**
+ * Uygulama açılınca bir kere oluşur. Bağımlılıkları (Api, Crypto, Session)
+ * burada kurup ekranlara veriyoruz: elle dependency injection.
+ */
+class MesajlasApp : Application() {
+
+    lateinit var session: Session private set
+    lateinit var crypto: Crypto private set
+    lateinit var api: Api private set
+    lateinit var http: OkHttpClient private set
+
+    val json = Json { ignoreUnknownKeys = true }
+
+    override fun onCreate() {
+        super.onCreate()
+        session = Session(this)
+        crypto = Crypto(this)
+
+        // Her isteğe token'ı ekleyen interceptor.
+        http = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val token = session.token
+                val req = if (token == null) chain.request() else
+                    chain.request().newBuilder().header("Authorization", "Bearer $token").build()
+                chain.proceed(req)
+            }
+            .build()
+
+        api = Retrofit.Builder()
+            .baseUrl(BuildConfig.BASE_URL)
+            .client(http)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(Api::class.java)
+    }
+}
