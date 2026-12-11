@@ -1,1 +1,128 @@
-# mesasgingapp
+# Mesajlaş
+
+Uçtan uca şifreli, anlık mesajlaşma uygulaması. Android istemcisi Kotlin + Jetpack Compose ile, sunucusu Go ile yazılmıştır.
+
+Kullanıcı uygulamayı açar, kendine bir isim verir ve hemen mesajlaşmaya başlar; telefon numarası, e-posta ya da şifre gerekmez. Mesajlar telefonda şifrelenir. Sunucu yalnızca şifreli veriyi saklar ve iletir, hiçbir mesajın içeriğini okuyamaz.
+
+## Özellikler
+
+- **Şifresiz kayıt:** İsim yeterli. Cihaza özel bir erişim anahtarı (token) verilir.
+- **Uçtan uca şifreleme (E2E):** Google Tink ile HPKE (X25519 + HKDF-SHA256 + AES-256-GCM). Gizli anahtar Android Keystore korumasında, cihazdan hiç çıkmaz.
+- **Anlık mesajlaşma:** WebSocket üzerinden. Bağlantı koparsa uygulama kendiliğinden yeniden bağlanır ve kaçırılan mesajları çeker.
+- **Okundu bilgisi:** Gönderildi (✓) ve okundu (mavi ✓✓) işaretleri.
+- **Çevrimiçi durumu ve son görülme**
+- **Sohbet listesi:** Son mesaj, okunmamış mesaj sayısı, en son konuşulan en üstte.
+- **Kullanıcı arama:** Yeni sohbet başlatmak için isimle arama.
+
+## Kullanılan Teknolojiler
+
+| Katman | Teknoloji |
+|---|---|
+| Android arayüzü | Kotlin, Jetpack Compose, Material 3, Navigation Compose |
+| Android mimarisi | MVVM (ViewModel + durum), elle bağımlılık enjeksiyonu |
+| Ağ | Retrofit, OkHttp (REST + WebSocket), kotlinx.serialization |
+| Şifreleme | Google Tink (HPKE), Android Keystore |
+| Sunucu | Go 1.27, `net/http`, `coder/websocket` |
+| Veritabanı | PostgreSQL 17, `pgx` sürücüsü |
+| Kurulum | Docker, Docker Compose |
+
+## Mimari
+
+```
+┌──────────────── Android ────────────────┐          ┌────────── Sunucu (Go) ──────────┐
+│ Compose ekranları                        │          │                                 │
+│   ↕ durum / olay                         │  REST    │  HTTP handler'ları              │
+│ ViewModel'ler ──▶ Api (Retrofit) ────────┼─────────▶│   (kayıt, arama, mesaj, sohbet) │
+│              ──▶ Realtime (WebSocket) ◀──┼─────────▶│  Hub (çevrimiçi bağlantılar)    │
+│              ──▶ Crypto (Tink HPKE)      │  WS      │            │                    │
+│              ──▶ Session (token)         │          │            ▼                    │
+└──────────────────────────────────────────┘          │     PostgreSQL (şifreli veri)   │
+                                                      └─────────────────────────────────┘
+```
+
+**Bir mesajın yolculuğu:**
+1. Gönderen telefon, alıcının public key'ini sunucudan alır.
+2. Mesaj iki kez şifrelenir: alıcının anahtarıyla (alıcı okusun diye) ve gönderenin kendi anahtarıyla (gönderen geçmişte görebilsin diye).
+3. Sunucu şifreli iki kopyayı veritabanına yazar. Alıcı çevrimiçiyse mesajı WebSocket ile anında iletir.
+4. Alıcı mesajı kendi gizli anahtarıyla çözer ve sunucuya "okundu" bilgisi gönderir. Sunucu bunu gönderene iletir.
+
+## Proje Yapısı
+
+```
+mobilproje/
+├── docker-compose.yml          # PostgreSQL
+├── server/                     # Go sunucusu
+│   ├── cmd/api/                # sunucunun giriş noktası
+│   ├── cmd/bot/                # demo için şifreli konuşan test botu
+│   ├── internal/api/           # handler'lar, middleware, WebSocket hub'ı, testler
+│   └── migrations/             # veritabanı şeması
+└── android/                    # Android uygulaması
+    └── app/src/main/java/com/keremincii/mesajlas/
+        ├── data/               # Api, Crypto, Realtime, Session
+        └── ui/                 # register, chats, search, chat ekranları
+```
+
+## Kurulum ve Çalıştırma
+
+### Gereksinimler
+- Docker Desktop
+- Go 1.27+
+- Android Studio (JDK 17, Android SDK 37)
+
+### 1. Veritabanı
+```bash
+docker compose up -d
+```
+Tablolar, `server/migrations` klasöründeki dosyalardan ilk açılışta otomatik oluşturulur.
+
+### 2. Sunucu
+```bash
+cd server
+go run ./cmd/api
+```
+Sunucu `:8080` portunda çalışır. Varsayılan dışında bir veritabanı kullanmak için `DATABASE_URL` ortam değişkenini ayarlayın.
+
+Testleri çalıştırmak için (veritabanı açık olmalı):
+```bash
+go test ./...
+```
+
+### 3. Android uygulaması
+1. Android Studio'da `android/` klasörünü açın.
+2. Emülatörü başlatın ve telefonun `127.0.0.1:8080` adresini bilgisayardaki sunucuya yönlendirin:
+   ```bash
+   adb reverse tcp:8080 tcp:8080
+   ```
+3. **Run** ile uygulamayı çalıştırın.
+
+> Sunucu başka bir makinedeyse `android/app/build.gradle.kts` dosyasındaki `BASE_URL` değerini sunucunun adresiyle değiştirin.
+
+### 4. (İsteğe bağlı) Demo botu
+Tek cihazla deneme yapmak için, gelen mesajları çözüp şifreli cevap veren bot:
+```bash
+cd server
+go run ./cmd/bot -name "Demo Bot"
+```
+Uygulamada "Demo Bot" diye arayıp mesaj gönderin.
+
+## API
+
+| Metot | Yol | Açıklama |
+|---|---|---|
+| `POST` | `/register` | İsim + public key ile kayıt; `id` ve `token` döner |
+| `GET` | `/me` | Kendi profilim |
+| `GET` | `/users/{id}` | Kullanıcı bilgisi, public key, çevrimiçi durumu |
+| `GET` | `/users?q=` | İsimle arama |
+| `GET` | `/chats` | Sohbet listesi (son mesaj + okunmamış sayısı) |
+| `POST` | `/messages` | Şifreli mesaj gönderme |
+| `GET` | `/messages?with=&after=` | İki kişi arasındaki mesaj geçmişi |
+| `GET` | `/ws` | WebSocket: `message`, `read`, `presence` olayları |
+
+`/register` ve `/health` dışındaki tüm uçlar `Authorization: Bearer <token>` başlığı ister.
+
+## Güvenlik Notları
+
+- Sunucu token'ları yalnızca SHA-256 özetleriyle saklar. Veritabanı sızsa bile token'lar ele geçirilemez.
+- Tüm SQL sorguları parametrelidir (SQL injection'a karşı).
+- Kullanıcılar yalnızca dahil oldukları sohbetleri okuyabilir; yetki, URL'den değil token'dan belirlenir.
+- **Kısıt:** Uygulama silinirse gizli anahtar da silinir ve eski mesajlar okunamaz. Hesap tek cihaza bağlıdır.
