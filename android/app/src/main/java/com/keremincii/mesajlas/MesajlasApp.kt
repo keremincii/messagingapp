@@ -3,6 +3,7 @@ package com.keremincii.mesajlas
 import android.app.Application
 import com.keremincii.mesajlas.data.Api
 import com.keremincii.mesajlas.data.Crypto
+import com.keremincii.mesajlas.data.Realtime
 import com.keremincii.mesajlas.data.Session
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -20,6 +21,7 @@ class MesajlasApp : Application() {
     lateinit var crypto: Crypto private set
     lateinit var api: Api private set
     lateinit var http: OkHttpClient private set
+    lateinit var realtime: Realtime private set
 
     val json = Json { ignoreUnknownKeys = true }
 
@@ -44,5 +46,7 @@ class MesajlasApp : Application() {
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
             .create(Api::class.java)
+
+        realtime = Realtime(http, json, BuildConfig.BASE_URL)
     }
 }

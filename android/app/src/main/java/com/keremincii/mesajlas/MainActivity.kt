@@ -5,12 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -21,6 +18,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.keremincii.mesajlas.ui.chat.ChatScreen
+import com.keremincii.mesajlas.ui.chat.ChatViewModel
 import com.keremincii.mesajlas.ui.chats.ChatsScreen
 import com.keremincii.mesajlas.ui.chats.ChatsViewModel
 import com.keremincii.mesajlas.ui.register.RegisterScreen
@@ -53,8 +52,10 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     composable("chats") {
+                        // Kayıtlı kullanıcı buraya ilk geldiğinde anlık bağlantıyı aç.
+                        app.realtime.start()
                         ChatsScreen(
-                            vm = vm { ChatsViewModel(app.api, app.crypto, app.session.userId) },
+                            vm = vm { ChatsViewModel(app.api, app.crypto, app.realtime, app.session.userId) },
                             onOpenChat = { id -> nav.navigate("chat/$id") },
                             onNewChat = { nav.navigate("search") },
                         )
@@ -72,10 +73,12 @@ class MainActivity : ComponentActivity() {
                         arguments = listOf(navArgument("userId") { type = NavType.LongType }),
                     ) { entry ->
                         val userId = entry.arguments!!.getLong("userId")
-                        // Bir sonraki adımda gerçek sohbet ekranı gelecek.
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Sohbet: kullanıcı $userId")
-                        }
+                        ChatScreen(
+                            vm = vm {
+                                ChatViewModel(app.api, app.crypto, app.realtime, app.session.userId, userId)
+                            },
+                            onBack = { nav.popBackStack() },
+                        )
                     }
                 }
             }

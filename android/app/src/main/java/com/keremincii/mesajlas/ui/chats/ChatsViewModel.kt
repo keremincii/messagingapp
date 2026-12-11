@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.keremincii.mesajlas.data.Api
 import com.keremincii.mesajlas.data.Crypto
+import com.keremincii.mesajlas.data.Realtime
 import kotlinx.coroutines.launch
 
 /** Ekranda gösterilecek, şifresi çözülmüş sohbet satırı. */
@@ -24,8 +25,16 @@ data class ChatRow(
 class ChatsViewModel(
     private val api: Api,
     private val crypto: Crypto,
+    realtime: Realtime,
     private val myId: Long,
 ) : ViewModel() {
+
+    init {
+        // Yeni mesaj, okundu ya da çevrimiçi olayı gelince listeyi tazele.
+        viewModelScope.launch {
+            realtime.events.collect { refresh() }
+        }
+    }
 
     var rows by mutableStateOf<List<ChatRow>>(emptyList())
         private set
