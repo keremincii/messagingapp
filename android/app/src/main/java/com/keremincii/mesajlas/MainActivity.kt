@@ -6,20 +6,27 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.padding
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.keremincii.mesajlas.ui.chats.ChatsScreen
+import com.keremincii.mesajlas.ui.chats.ChatsViewModel
 import com.keremincii.mesajlas.ui.register.RegisterScreen
 import com.keremincii.mesajlas.ui.register.RegisterViewModel
+import com.keremincii.mesajlas.ui.search.SearchScreen
+import com.keremincii.mesajlas.ui.search.SearchViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,25 +36,45 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                Scaffold { padding ->
-                    val nav = rememberNavController()
-                    // Kayıtlıysa doğrudan sohbetlere, değilse kayıt ekranına.
-                    val start = if (app.session.isRegistered) "chats" else "register"
+                val nav = rememberNavController()
+                // Kayıtlıysa doğrudan sohbetlere, değilse kayıt ekranına.
+                val start = if (app.session.isRegistered) "chats" else "register"
 
-                    NavHost(nav, startDestination = start, modifier = Modifier.padding(padding)) {
-                        composable("register") {
-                            val vm = viewModel<RegisterViewModel>(factory = viewModelFactory {
-                                initializer { RegisterViewModel(app.api, app.crypto, app.session) }
-                            })
-                            RegisterScreen(vm, onRegistered = {
-                                nav.navigate("chats") { popUpTo("register") { inclusive = true } }
-                            })
+                // Ekranlar arası geçiş haritası. Her composable(...) bir "route".
+                NavHost(nav, startDestination = start) {
+                    composable("register") {
+                        Box(Modifier.safeDrawingPadding()) {
+                            RegisterScreen(
+                                vm = vm { RegisterViewModel(app.api, app.crypto, app.session) },
+                                onRegistered = {
+                                    nav.navigate("chats") { popUpTo("register") { inclusive = true } }
+                                },
+                            )
                         }
-                        composable("chats") {
-                            // Bir sonraki adımda gerçek sohbet listesi gelecek.
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Kayıt tamam! Kullanıcı id: ${app.session.userId}")
-                            }
+                    }
+                    composable("chats") {
+                        ChatsScreen(
+                            vm = vm { ChatsViewModel(app.api, app.crypto, app.session.userId) },
+                            onOpenChat = { id -> nav.navigate("chat/$id") },
+                            onNewChat = { nav.navigate("search") },
+                        )
+                    }
+                    composable("search") {
+                        SearchScreen(
+                            vm = vm { SearchViewModel(app.api) },
+                            onBack = { nav.popBackStack() },
+                            // Kişi seçilince arama ekranını yığından çıkar: geri tuşu sohbet listesine dönsün.
+                            onPick = { id -> nav.navigate("chat/$id") { popUpTo("chats") } },
+                        )
+                    }
+                    composable(
+                        "chat/{userId}",
+                        arguments = listOf(navArgument("userId") { type = NavType.LongType }),
+                    ) { entry ->
+                        val userId = entry.arguments!!.getLong("userId")
+                        // Bir sonraki adımda gerçek sohbet ekranı gelecek.
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Sohbet: kullanıcı $userId")
                         }
                     }
                 }
@@ -55,3 +82,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+/** ViewModel'i parametreleriyle oluşturan kısayol (elle dependency injection). */
+@Composable
+private inline fun <reified VM : ViewModel> vm(crossinline create: () -> VM): VM =
+    viewModel(factory = viewModelFactory { initializer { create() } })
