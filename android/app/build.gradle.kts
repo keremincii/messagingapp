@@ -17,9 +17,11 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        // Emülatörden bilgisayarın localhost'u 10.0.2.2'dir.
+        // Geliştirmede: "adb reverse tcp:8080 tcp:8080" ile telefonun
+        // 127.0.0.1:8080'i bilgisayardaki Go sunucusuna yönlenir.
+        // (Android 17, 10.0.2.2 gibi yerel ağ adreslerini izinsiz engelliyor.)
         // VPS'e geçince burayı sunucunun IP'si yapacağız.
-        buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8080/\"")
+        buildConfigField("String", "BASE_URL", "\"http://127.0.0.1:8080/\"")
     }
 
     compileOptions {
