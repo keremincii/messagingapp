@@ -10,3 +10,6 @@ bot-state.json
 
 # rapor (ogrenci no iceriyor, repoya konmuyor)
 rapor/
+
+# sunucu sirlari
+.env
