@@ -3,8 +3,6 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- usesCleartextTraffic: domain/HTTPS olmadığı için düz HTTP'ye izin.
-         Mesaj içerikleri zaten uçtan uca şifreli. -->
     <application
         android:name=".MesajlasApp"
         android:allowBackup="false"
@@ -12,7 +10,6 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.Mesajlas">
         <activity
             android:name=".MainActivity"

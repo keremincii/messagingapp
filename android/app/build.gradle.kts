@@ -18,11 +18,12 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        // Geliştirmede: "adb reverse tcp:8080 tcp:8080" ile telefonun
-        // 127.0.0.1:8080'i bilgisayardaki Go sunucusuna yönlenir.
-        // (Android 17, 10.0.2.2 gibi yerel ağ adreslerini izinsiz engelliyor.)
-        // VPS'e geçince burayı sunucunun IP'si yapacağız.
-        buildConfigField("String", "BASE_URL", "\"http://127.0.0.1:8080/\"")
+        // Hetzner VPS. Domain olmadığı için sslip.io kullanılıyor: bu isim
+        // kendiliğinden 195.201.220.222'ye çözülür, Caddy de bu isim için
+        // Let's Encrypt'ten ücretsiz HTTPS sertifikası alır.
+        // Yerel sunucuyla denemek için: "http://127.0.0.1:8080/" +
+        // adb reverse tcp:8080 tcp:8080 (ve manifest'te usesCleartextTraffic).
+        buildConfigField("String", "BASE_URL", "\"https://195-201-220-222.sslip.io/\"")
     }
 
     compileOptions {

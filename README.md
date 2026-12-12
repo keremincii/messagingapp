@@ -10,10 +10,12 @@ Kullanıcı uygulamayı açar, kendine bir isim verir ve hemen mesajlaşmaya ba�
 - **Uçtan uca şifreleme (E2E):** Google Tink ile HPKE (X25519 + HKDF-SHA256 + AES-256-GCM). Gizli anahtar Android Keystore korumasında, cihazdan hiç çıkmaz.
 - **Anlık mesajlaşma:** WebSocket üzerinden. Bağlantı koparsa uygulama kendiliğinden yeniden bağlanır ve kaçırılan mesajları çeker.
 - **Çevrimdışı çalışma:** Sohbetler ve mesajlar telefondaki Room veritabanında (şifreli halde) saklanır; internet yokken de görüntülenir.
+- **Fotoğraf gönderme:** Fotoğraf telefonda küçültülür, her fotoğrafa özel rastgele bir AES-256-GCM anahtarıyla şifrelenip sunucuya yüklenir. Anahtar, uçtan uca şifreli mesajın içinde karşı tarafa gider; sunucu fotoğrafı göremez.
 - **Okundu bilgisi:** Gönderildi (✓) ve okundu (mavi ✓✓) işaretleri.
 - **Çevrimiçi durumu ve son görülme**
 - **Sohbet listesi:** Son mesaj, okunmamış mesaj sayısı, en son konuşulan en üstte.
 - **Kullanıcı arama:** Yeni sohbet başlatmak için isimle arama.
+- **Karanlık mod:** Telefonun tema ayarını takip eder.
 
 ## Kullanılan Teknolojiler
 
@@ -26,7 +28,7 @@ Kullanıcı uygulamayı açar, kendine bir isim verir ve hemen mesajlaşmaya ba�
 | Şifreleme | Google Tink (HPKE), Android Keystore |
 | Sunucu | Go 1.27, `net/http`, `coder/websocket` |
 | Veritabanı | PostgreSQL 17, `pgx` sürücüsü |
-| Kurulum | Docker, Docker Compose |
+| Kurulum | Docker, Docker Compose, Caddy (otomatik HTTPS), Hetzner VPS |
 
 ## Mimari
 
@@ -91,13 +93,9 @@ go test ./...
 
 ### 3. Android uygulaması
 1. Android Studio'da `android/` klasörünü açın.
-2. Emülatörü başlatın ve telefonun `127.0.0.1:8080` adresini bilgisayardaki sunucuya yönlendirin:
-   ```bash
-   adb reverse tcp:8080 tcp:8080
-   ```
-3. **Run** ile uygulamayı çalıştırın.
+2. **Run** ile uygulamayı çalıştırın. Uygulama varsayılan olarak yayındaki sunucuya (`https://195-201-220-222.sslip.io`) bağlanır.
 
-> Sunucu başka bir makinedeyse `android/app/build.gradle.kts` dosyasındaki `BASE_URL` değerini sunucunun adresiyle değiştirin.
+> Yerel sunucuyla denemek için `android/app/build.gradle.kts` içindeki `BASE_URL` değerini `http://127.0.0.1:8080/` yapın, manifest'e `android:usesCleartextTraffic="true"` ekleyin ve `adb reverse tcp:8080 tcp:8080` çalıştırın. (Android 17, emülatörün `10.0.2.2` adresini yerel ağ koruması nedeniyle engeller.)
 
 ### 4. (İsteğe bağlı) Demo botu
 Tek cihazla deneme yapmak için, gelen mesajları çözüp şifreli cevap veren bot:
@@ -106,6 +104,24 @@ cd server
 go run ./cmd/bot -name "Demo Bot"
 ```
 Uygulamada "Demo Bot" diye arayıp mesaj gönderin. Bot kimliğini `bot-state.json` dosyasında saklar; tekrar çalıştırıldığında aynı kullanıcı olarak devam eder ve bağlantı koparsa kendiliğinden yeniden bağlanır.
+
+## Sunucuya (VPS) Kurulum
+
+`deploy/docker-compose.yml` dört servisi birlikte çalıştırır: **Caddy** (HTTPS), **API**, **PostgreSQL** ve **demo bot**. Dışarıya yalnızca Caddy açıktır (80/443); veritabanı ve API sadece Docker'ın iç ağında erişilebilirdir.
+
+Domain olmadığı için [sslip.io](https://sslip.io) kullanılır: `195-201-220-222.sslip.io` adı kendiliğinden `195.201.220.222` IP'sine çözülür, Caddy de bu ad için Let's Encrypt'ten ücretsiz sertifika alır.
+
+```bash
+# Ubuntu sunucuda
+apt install -y docker.io docker-compose-v2 git
+git clone https://github.com/keremincii/messagingapp.git /opt/messagingapp
+cd /opt/messagingapp/deploy
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
+echo "DOMAIN=<ip-tireli>.sslip.io" >> .env
+docker compose up -d --build
+```
+
+Güncelleme: `git pull && docker compose up -d --build`
 
 ## API
 
@@ -118,6 +134,8 @@ Uygulamada "Demo Bot" diye arayıp mesaj gönderin. Bot kimliğini `bot-state.js
 | `GET` | `/chats` | Sohbet listesi (son mesaj + okunmamış sayısı) |
 | `POST` | `/messages` | Şifreli mesaj gönderme |
 | `GET` | `/messages?with=&after=` | İki kişi arasındaki mesaj geçmişi |
+| `POST` | `/attachments` | Şifreli dosya (fotoğraf) yükleme, en fazla 5 MB |
+| `GET` | `/attachments/{id}` | Şifreli dosyayı indirme |
 | `GET` | `/ws` | WebSocket: `message`, `read`, `presence` olayları |
 
 `/register` ve `/health` dışındaki tüm uçlar `Authorization: Bearer <token>` başlığı ister.
@@ -125,6 +143,7 @@ Uygulamada "Demo Bot" diye arayıp mesaj gönderin. Bot kimliğini `bot-state.js
 ## Güvenlik Notları
 
 - Sunucu token'ları yalnızca SHA-256 özetleriyle saklar. Veritabanı sızsa bile token'lar ele geçirilemez.
+- Telefon ile sunucu arasındaki trafik HTTPS/WSS (TLS) ile korunur; mesaj ve fotoğraf içerikleri ayrıca uçtan uca şifrelidir.
 - Tüm SQL sorguları parametrelidir (SQL injection'a karşı).
 - Kullanıcılar yalnızca dahil oldukları sohbetleri okuyabilir; yetki, URL'den değil token'dan belirlenir.
 - **Kısıt:** Uygulama silinirse gizli anahtar da silinir ve eski mesajlar okunamaz. Hesap tek cihaza bağlıdır.
