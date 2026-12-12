@@ -4,6 +4,9 @@
 // WebSocket'e bağlanır; gelen mesajı çözer, okundu bilgisi gönderir ve
 // şifreli bir cevap yollar. Sunucu yine hiçbir mesajı okuyamaz.
 //
+// Kimliğini (id, token, anahtar) bir dosyada saklar: tekrar çalıştırınca
+// aynı kullanıcı olarak devam eder. Bağlantı koparsa yeniden bağlanır.
+//
 //	go run ./cmd/bot -name "Demo Bot"
 package main
 
@@ -11,16 +14,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 	"github.com/tink-crypto/tink-go/v2/hybrid"
+	"github.com/tink-crypto/tink-go/v2/insecurecleartextkeyset"
 	"github.com/tink-crypto/tink-go/v2/keyset"
 	"github.com/tink-crypto/tink-go/v2/tink"
 )
@@ -39,24 +45,191 @@ type event struct {
 	Message *message `json:"message"`
 }
 
-type client struct {
-	base  string
-	token string
+// state, botun diskte sakladığı kimliği. Sadece demo aracı olduğu için
+// özel anahtar düz yazılır; gerçek uygulamada anahtar Keystore'da durur.
+type state struct {
+	ID     int64  `json:"id"`
+	Token  string `json:"token"`
+	Keyset []byte `json:"keyset"`
 }
 
-func (c *client) call(method, path string, in, out any) error {
+type bot struct {
+	base   string
+	token  string
+	dec    tink.HybridDecrypt
+	self   tink.HybridEncrypt // kendi public key'imle (gönderen kopyası)
+	pubKey []byte
+}
+
+func main() {
+	name := flag.String("name", "Demo Bot", "görünen isim")
+	base := flag.String("url", "http://localhost:8080", "sunucu adresi")
+	stateFile := flag.String("state", "bot-state.json", "kimliğin saklandığı dosya")
+	flag.Parse()
+
+	b, err := loadOrRegister(strings.TrimSuffix(*base, "/"), *name, *stateFile)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Sunucu yeniden başlarsa ya da bağlantı koparsa tekrar bağlan.
+	for {
+		err := b.serve(context.Background())
+		log.Println("bağlantı koptu, 3 sn sonra tekrar denenecek:", err)
+		time.Sleep(3 * time.Second)
+	}
+}
+
+func loadOrRegister(base, name, stateFile string) (*bot, error) {
+	var st state
+	data, err := os.ReadFile(stateFile)
+	switch {
+	case err == nil:
+		if err := json.Unmarshal(data, &st); err != nil {
+			return nil, err
+		}
+	case errors.Is(err, os.ErrNotExist):
+		// İlk çalıştırma: anahtar üret (telefondaki AndroidKeysetManager'ın işi).
+		h, err := keyset.NewHandle(hybrid.DHKEM_X25519_HKDF_SHA256_HKDF_SHA256_AES_256_GCM_Key_Template())
+		if err != nil {
+			return nil, err
+		}
+		var buf bytes.Buffer
+		if err := insecurecleartextkeyset.Write(h, keyset.NewBinaryWriter(&buf)); err != nil {
+			return nil, err
+		}
+		st.Keyset = buf.Bytes()
+	default:
+		return nil, err
+	}
+
+	priv, err := insecurecleartextkeyset.Read(keyset.NewBinaryReader(bytes.NewReader(st.Keyset)))
+	if err != nil {
+		return nil, err
+	}
+	pub, err := priv.Public()
+	if err != nil {
+		return nil, err
+	}
+	var pubBuf bytes.Buffer
+	if err := pub.WriteWithNoSecrets(keyset.NewBinaryWriter(&pubBuf)); err != nil {
+		return nil, err
+	}
+	dec, err := hybrid.NewHybridDecrypt(priv)
+	if err != nil {
+		return nil, err
+	}
+	self, err := hybrid.NewHybridEncrypt(pub)
+	if err != nil {
+		return nil, err
+	}
+	b := &bot{base: base, token: st.Token, dec: dec, self: self, pubKey: pubBuf.Bytes()}
+
+	if st.Token == "" {
+		var reg struct {
+			ID    int64  `json:"id"`
+			Token string `json:"token"`
+		}
+		if err := b.call("POST", "/register", map[string]any{"display_name": name, "public_key": b.pubKey}, &reg); err != nil {
+			return nil, err
+		}
+		st.ID, st.Token, b.token = reg.ID, reg.Token, reg.Token
+		data, _ := json.Marshal(st)
+		if err := os.WriteFile(stateFile, data, 0o600); err != nil {
+			return nil, err
+		}
+		log.Printf("%q olarak kayıt olundu (id=%d).", name, st.ID)
+	} else {
+		log.Printf("kayıtlı kimlikle devam ediliyor (id=%d).", st.ID)
+	}
+	return b, nil
+}
+
+// serve, WebSocket'e bağlanır ve bağlantı kopana kadar mesajlara cevap verir.
+func (b *bot) serve(ctx context.Context) error {
+	ws, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(b.base, "http")+"/ws", &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": {"Bearer " + b.token}},
+	})
+	if err != nil {
+		return err
+	}
+	defer ws.CloseNow()
+	log.Println("bağlandı, mesaj bekleniyor. Uygulamadan bu ismi arayıp yaz.")
+
+	for {
+		var ev event
+		if err := wsjson.Read(ctx, ws, &ev); err != nil {
+			return err
+		}
+		if ev.Type == "message" && ev.Message != nil {
+			if err := b.reply(ctx, ws, ev.Message); err != nil {
+				log.Println(err)
+			}
+		}
+	}
+}
+
+func (b *bot) reply(ctx context.Context, ws *websocket.Conn, m *message) error {
+	text, err := b.dec.Decrypt(m.Body, contextInfo)
+	if err != nil {
+		return fmt.Errorf("çözülemedi: %w", err)
+	}
+	log.Printf("<- %d: %s", m.SenderID, text)
+
+	// Biraz "okuyormuş" gibi bekle, sonra mavi tik.
+	time.Sleep(time.Second)
+	if err := wsjson.Write(ctx, ws, map[string]any{"type": "read", "with": m.SenderID, "up_to": m.ID}); err != nil {
+		return err
+	}
+
+	// Göndereni bul, cevabı onun ve kendi anahtarımla şifrele.
+	var sender struct {
+		PublicKey []byte `json:"public_key"`
+	}
+	if err := b.call("GET", fmt.Sprintf("/users/%d", m.SenderID), nil, &sender); err != nil {
+		return err
+	}
+	h, err := keyset.ReadWithNoSecrets(keyset.NewBinaryReader(bytes.NewReader(sender.PublicKey)))
+	if err != nil {
+		return err
+	}
+	to, err := hybrid.NewHybridEncrypt(h)
+	if err != nil {
+		return err
+	}
+	reply := []byte("🤖 Aldım: " + string(text))
+	forReceiver, err := to.Encrypt(reply, contextInfo)
+	if err != nil {
+		return err
+	}
+	forSender, err := b.self.Encrypt(reply, contextInfo)
+	if err != nil {
+		return err
+	}
+
+	time.Sleep(time.Second)
+	if err := b.call("POST", "/messages", map[string]any{
+		"receiver_id": m.SenderID, "body_for_receiver": forReceiver, "body_for_sender": forSender,
+	}, nil); err != nil {
+		return err
+	}
+	log.Printf("-> %d: %s", m.SenderID, reply)
+	return nil
+}
+
+func (b *bot) call(method, path string, in, out any) error {
 	var body bytes.Buffer
 	if in != nil {
 		if err := json.NewEncoder(&body).Encode(in); err != nil {
 			return err
 		}
 	}
-	req, err := http.NewRequest(method, c.base+path, &body)
+	req, err := http.NewRequest(method, b.base+path, &body)
 	if err != nil {
 		return err
 	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+	if b.token != "" {
+		req.Header.Set("Authorization", "Bearer "+b.token)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -70,110 +243,4 @@ func (c *client) call(method, path string, in, out any) error {
 		return nil
 	}
 	return json.NewDecoder(resp.Body).Decode(out)
-}
-
-func encrypterFor(publicKey []byte) (tink.HybridEncrypt, error) {
-	h, err := keyset.ReadWithNoSecrets(keyset.NewBinaryReader(bytes.NewReader(publicKey)))
-	if err != nil {
-		return nil, err
-	}
-	return hybrid.NewHybridEncrypt(h)
-}
-
-func main() {
-	name := flag.String("name", "Demo Bot", "görünen isim")
-	base := flag.String("url", "http://localhost:8080", "sunucu adresi")
-	flag.Parse()
-
-	// 1) Anahtar çifti üret (telefondaki AndroidKeysetManager'ın yaptığı iş).
-	priv, err := keyset.NewHandle(hybrid.DHKEM_X25519_HKDF_SHA256_HKDF_SHA256_AES_256_GCM_Key_Template())
-	if err != nil {
-		log.Fatal(err)
-	}
-	pub, err := priv.Public()
-	if err != nil {
-		log.Fatal(err)
-	}
-	var pubBytes bytes.Buffer
-	if err := pub.WriteWithNoSecrets(keyset.NewBinaryWriter(&pubBytes)); err != nil {
-		log.Fatal(err)
-	}
-	dec, err := hybrid.NewHybridDecrypt(priv)
-	if err != nil {
-		log.Fatal(err)
-	}
-	self, err := encrypterFor(pubBytes.Bytes())
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	// 2) Kayıt ol.
-	c := &client{base: strings.TrimSuffix(*base, "/")}
-	var reg struct {
-		ID    int64  `json:"id"`
-		Token string `json:"token"`
-	}
-	if err := c.call("POST", "/register", map[string]any{"display_name": *name, "public_key": pubBytes.Bytes()}, &reg); err != nil {
-		log.Fatal(err)
-	}
-	c.token = reg.Token
-	log.Printf("%q olarak kayıt olundu (id=%d). Uygulamadan bu ismi arayıp yaz.", *name, reg.ID)
-
-	// 3) WebSocket'e bağlan ve gelen mesajlara cevap ver.
-	ctx := context.Background()
-	ws, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(c.base, "http")+"/ws", &websocket.DialOptions{
-		HTTPHeader: http.Header{"Authorization": {"Bearer " + c.token}},
-	})
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer ws.CloseNow()
-
-	for {
-		var ev event
-		if err := wsjson.Read(ctx, ws, &ev); err != nil {
-			log.Fatal("bağlantı koptu: ", err)
-		}
-		if ev.Type != "message" || ev.Message == nil {
-			continue
-		}
-		m := ev.Message
-
-		text, err := dec.Decrypt(m.Body, contextInfo)
-		if err != nil {
-			log.Println("çözülemedi:", err)
-			continue
-		}
-		log.Printf("<- %d: %s", m.SenderID, text)
-
-		// Biraz "okuyormuş" gibi bekle, sonra mavi tik.
-		time.Sleep(time.Second)
-		wsjson.Write(ctx, ws, map[string]any{"type": "read", "with": m.SenderID, "up_to": m.ID})
-
-		// Göndereni bul, cevabı onun ve kendi anahtarımla şifrele.
-		var sender struct {
-			PublicKey []byte `json:"public_key"`
-		}
-		if err := c.call("GET", fmt.Sprintf("/users/%d", m.SenderID), nil, &sender); err != nil {
-			log.Println(err)
-			continue
-		}
-		to, err := encrypterFor(sender.PublicKey)
-		if err != nil {
-			log.Println(err)
-			continue
-		}
-		reply := []byte("🤖 Aldım: " + string(text))
-		forReceiver, _ := to.Encrypt(reply, contextInfo)
-		forSender, _ := self.Encrypt(reply, contextInfo)
-
-		time.Sleep(time.Second)
-		if err := c.call("POST", "/messages", map[string]any{
-			"receiver_id": m.SenderID, "body_for_receiver": forReceiver, "body_for_sender": forSender,
-		}, nil); err != nil {
-			log.Println(err)
-			continue
-		}
-		log.Printf("-> %d: %s", m.SenderID, reply)
-	}
 }

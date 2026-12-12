@@ -2,9 +2,14 @@ package com.keremincii.mesajlas
 
 import android.app.Application
 import com.keremincii.mesajlas.data.Api
+import com.keremincii.mesajlas.data.ChatRepository
 import com.keremincii.mesajlas.data.Crypto
 import com.keremincii.mesajlas.data.Realtime
 import com.keremincii.mesajlas.data.Session
+import com.keremincii.mesajlas.data.local.AppDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -22,8 +27,13 @@ class MesajlasApp : Application() {
     lateinit var api: Api private set
     lateinit var http: OkHttpClient private set
     lateinit var realtime: Realtime private set
+    lateinit var repo: ChatRepository private set
 
     val json = Json { ignoreUnknownKeys = true }
+
+    // Uygulama yaşadığı sürece yaşayan arka plan işleri (WebSocket olaylarını
+    // veritabanına yazmak gibi). Bir ekran kapansa da durmaz.
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
@@ -48,5 +58,13 @@ class MesajlasApp : Application() {
             .create(Api::class.java)
 
         realtime = Realtime(http, json, BuildConfig.BASE_URL)
+
+        repo = ChatRepository(
+            api = api,
+            dao = AppDatabase.create(this).chatDao(),
+            realtime = realtime,
+            myId = { session.userId },
+            scope = appScope,
+        )
     }
 }

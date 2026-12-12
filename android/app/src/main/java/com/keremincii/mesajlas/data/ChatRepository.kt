@@ -1,0 +1,110 @@
+package com.keremincii.mesajlas.data
+
+import com.keremincii.mesajlas.data.local.ChatDao
+import com.keremincii.mesajlas.data.local.ChatEntity
+import com.keremincii.mesajlas.data.local.ChatWithLast
+import com.keremincii.mesajlas.data.local.MessageEntity
+import com.keremincii.mesajlas.data.local.UserEntity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import java.time.OffsetDateTime
+
+/**
+ * Verinin tek kaynağı (single source of truth): Room veritabanı.
+ *
+ * - Ekranlar SADECE veritabanını dinler (Flow).
+ * - Ağdan (REST veya WebSocket) gelen her şey önce veritabanına yazılır,
+ *   ekran da veritabanı değiştiği için kendiliğinden güncellenir.
+ *
+ * Böylece internet yokken de son bilinen veri gösterilir (offline-first).
+ */
+class ChatRepository(
+    private val api: Api,
+    private val dao: ChatDao,
+    private val realtime: Realtime,
+    private val myId: () -> Long,
+    scope: CoroutineScope,
+) {
+    /** Şu an ekranda açık olan sohbet; o kişiden gelen mesaj okunmamış sayılmaz. */
+    @Volatile var openPeer: Long? = null
+
+    init {
+        scope.launch { realtime.events.collect { runCatching { onEvent(it) } } }
+        // Bağlantı her kurulduğunda sohbet listesini sunucuyla eşitle.
+        scope.launch { realtime.connected.collect { if (it) runCatching { refreshChats() } } }
+    }
+
+    fun chats(): Flow<List<ChatWithLast>> = dao.chats()
+    fun messages(peerId: Long): Flow<List<MessageEntity>> = dao.messages(peerId)
+    fun user(peerId: Long): Flow<UserEntity?> = dao.user(peerId)
+
+    suspend fun refreshChats() {
+        val chats = api.chats()
+        dao.saveChats(
+            users = chats.map { it.user.toEntity() },
+            lasts = chats.map { it.lastMessage.toEntity() },
+            unread = chats.associate { it.user.id to it.unread },
+        )
+    }
+
+    suspend fun refreshUser(peerId: Long) {
+        dao.upsertUsers(listOf(api.user(peerId).toEntity()))
+    }
+
+    /**
+     * Eksiksiz çektiğim son mesajdan sonrakileri sunucudan çekip yerele yazar.
+     * Sunucu en fazla 100 mesaj döndürür, bu yüzden sayfa sayfa devam eder.
+     */
+    suspend fun syncMessages(peerId: Long) {
+        var after = dao.syncedUpTo(peerId) ?: 0
+        while (true) {
+            val page = api.messages(peerId, after)
+            if (page.isEmpty()) break
+            save(page)
+            after = page.last().id
+            dao.setSyncedUpTo(peerId, after)
+            if (page.size < PAGE_SIZE) break
+        }
+    }
+
+    private companion object {
+        const val PAGE_SIZE = 100 // sunucudaki LIMIT ile aynı
+    }
+
+    suspend fun send(req: SendRequest) {
+        save(listOf(api.send(req)))
+    }
+
+    /** Karşı tarafa "okudum" de ve yereldeki okunmamış sayısını sıfırla. */
+    suspend fun markRead(peerId: Long, upTo: Long) {
+        realtime.sendRead(peerId, upTo)
+        dao.clearUnread(peerId)
+    }
+
+    private suspend fun onEvent(ev: ServerEvent) {
+        when (ev.type) {
+            "message" -> {
+                val m = ev.message ?: return
+                val peer = m.peerFor(myId())
+                // Daha önce hiç görmediğimiz biri yazdıysa bilgilerini çek.
+                if (dao.userNow(peer) == null) refreshUser(peer)
+                save(listOf(m))
+                if (m.senderId == peer && openPeer != peer) dao.incrementUnread(peer)
+            }
+            "read" -> dao.markMineRead(ev.userId, ev.upTo, OffsetDateTime.now().toString())
+            "presence" -> dao.setPresence(ev.userId, ev.online == true, ev.lastSeen)
+        }
+    }
+
+    private suspend fun save(msgs: List<Message>) {
+        dao.upsertMessages(msgs.map { it.toEntity() })
+        // Sohbet listesinde görünsün (yoksa ekle, varsa sayacına dokunma).
+        msgs.map { it.peerFor(myId()) }.distinct().forEach { dao.insertChatIfMissing(ChatEntity(it, 0)) }
+    }
+
+    private fun Message.peerFor(me: Long) = if (senderId == me) receiverId else senderId
+    private fun Message.toEntity() =
+        MessageEntity(id, peerFor(myId()), senderId, body, createdAt, readAt)
+    private fun User.toEntity() = UserEntity(id, displayName, publicKey, online, lastSeen)
+}

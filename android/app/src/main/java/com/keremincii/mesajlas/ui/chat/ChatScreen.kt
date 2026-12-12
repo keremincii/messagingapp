@@ -74,10 +74,10 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
                 title = {
                     val user = vm.other
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (user != null) Avatar(user.displayName, online = false)
+                        if (user != null) Avatar(user.name, online = false)
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text(user?.displayName ?: "…", style = MaterialTheme.typography.titleMedium)
+                            Text(user?.name ?: "…", style = MaterialTheme.typography.titleMedium)
                             if (user != null) Text(
                                 if (user.online) "çevrimiçi" else formatLastSeen(user.lastSeen),
                                 style = MaterialTheme.typography.bodySmall,

@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
                         // Kayıtlı kullanıcı buraya ilk geldiğinde anlık bağlantıyı aç.
                         app.realtime.start()
                         ChatsScreen(
-                            vm = vm { ChatsViewModel(app.api, app.crypto, app.realtime, app.session.userId) },
+                            vm = vm { ChatsViewModel(app.repo, app.crypto, app.realtime, app.session.userId) },
                             onOpenChat = { id -> nav.navigate("chat/$id") },
                             onNewChat = { nav.navigate("search") },
                         )
@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
                         val userId = entry.arguments!!.getLong("userId")
                         ChatScreen(
                             vm = vm {
-                                ChatViewModel(app.api, app.crypto, app.realtime, app.session.userId, userId)
+                                ChatViewModel(app.repo, app.crypto, app.realtime, app.session.userId, userId)
                             },
                             onBack = { nav.popBackStack() },
                         )

@@ -4,3 +4,6 @@ bin/
 .idea/
 .vscode/
 
+
+# demo botunun kimligi (ozel anahtar + token)
+bot-state.json

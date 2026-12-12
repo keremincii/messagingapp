@@ -9,6 +9,7 @@ Kullanıcı uygulamayı açar, kendine bir isim verir ve hemen mesajlaşmaya ba�
 - **Şifresiz kayıt:** İsim yeterli. Cihaza özel bir erişim anahtarı (token) verilir.
 - **Uçtan uca şifreleme (E2E):** Google Tink ile HPKE (X25519 + HKDF-SHA256 + AES-256-GCM). Gizli anahtar Android Keystore korumasında, cihazdan hiç çıkmaz.
 - **Anlık mesajlaşma:** WebSocket üzerinden. Bağlantı koparsa uygulama kendiliğinden yeniden bağlanır ve kaçırılan mesajları çeker.
+- **Çevrimdışı çalışma:** Sohbetler ve mesajlar telefondaki Room veritabanında (şifreli halde) saklanır; internet yokken de görüntülenir.
 - **Okundu bilgisi:** Gönderildi (✓) ve okundu (mavi ✓✓) işaretleri.
 - **Çevrimiçi durumu ve son görülme**
 - **Sohbet listesi:** Son mesaj, okunmamış mesaj sayısı, en son konuşulan en üstte.
@@ -19,7 +20,8 @@ Kullanıcı uygulamayı açar, kendine bir isim verir ve hemen mesajlaşmaya ba�
 | Katman | Teknoloji |
 |---|---|
 | Android arayüzü | Kotlin, Jetpack Compose, Material 3, Navigation Compose |
-| Android mimarisi | MVVM (ViewModel + durum), elle bağımlılık enjeksiyonu |
+| Android mimarisi | MVVM + Repository, elle bağımlılık enjeksiyonu |
+| Yerel veritabanı | Room (SQLite), Kotlin Flow |
 | Ağ | Retrofit, OkHttp (REST + WebSocket), kotlinx.serialization |
 | Şifreleme | Google Tink (HPKE), Android Keystore |
 | Sunucu | Go 1.27, `net/http`, `coder/websocket` |
@@ -103,7 +105,7 @@ Tek cihazla deneme yapmak için, gelen mesajları çözüp şifreli cevap veren 
 cd server
 go run ./cmd/bot -name "Demo Bot"
 ```
-Uygulamada "Demo Bot" diye arayıp mesaj gönderin.
+Uygulamada "Demo Bot" diye arayıp mesaj gönderin. Bot kimliğini `bot-state.json` dosyasında saklar; tekrar çalıştırıldığında aynı kullanıcı olarak devam eder ve bağlantı koparsa kendiliğinden yeniden bağlanır.
 
 ## API
 

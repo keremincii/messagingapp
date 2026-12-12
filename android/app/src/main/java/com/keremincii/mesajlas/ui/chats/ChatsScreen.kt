@@ -52,7 +52,17 @@ fun ChatsScreen(
     LaunchedEffect(Unit) { vm.refresh() }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Mesajlaş") }) },
+        topBar = {
+            TopAppBar(title = {
+                Column {
+                    Text("Mesajlaş")
+                    // Bağlantı yokken yerel kopya gösteriliyor, kullanıcı bilsin.
+                    if (vm.offline) Text(
+                        "Bağlanıyor…", style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                    )
+                }
+            })
+        },
         floatingActionButton = {
             FloatingActionButton(onClick = onNewChat, containerColor = WhatsGreen) {
                 Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "Yeni sohbet", tint = Color.White)
@@ -62,7 +72,6 @@ fun ChatsScreen(
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
                 vm.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                vm.error != null -> Text(vm.error!!, Modifier.align(Alignment.Center).padding(24.dp))
                 vm.rows.isEmpty() -> Text(
                     "Henüz sohbet yok.\nSağ alttaki butona basıp birini bul.",
                     Modifier.align(Alignment.Center),

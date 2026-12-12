@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.keremincii.mesajlas.data.Api
+import com.keremincii.mesajlas.data.ChatRepository
 import com.keremincii.mesajlas.data.Crypto
 import com.keremincii.mesajlas.data.Realtime
 import kotlinx.coroutines.launch
@@ -23,52 +23,46 @@ data class ChatRow(
 )
 
 class ChatsViewModel(
-    private val api: Api,
+    private val repo: ChatRepository,
     private val crypto: Crypto,
     realtime: Realtime,
     private val myId: Long,
 ) : ViewModel() {
 
-    init {
-        // Yeni mesaj, okundu ya da çevrimiçi olayı gelince listeyi tazele.
-        viewModelScope.launch {
-            realtime.events.collect { refresh() }
-        }
-    }
-
     var rows by mutableStateOf<List<ChatRow>>(emptyList())
         private set
     var loading by mutableStateOf(true)
         private set
-    var error by mutableStateOf<String?>(null)
+    var offline by mutableStateOf(false)
         private set
 
-    fun refresh() {
+    init {
+        // Ekran yerel veritabanını dinler; ağdan gelen her güncelleme
+        // önce veritabanına yazıldığı için liste kendiliğinden yenilenir.
         viewModelScope.launch {
-            try {
-                rows = api.chats().map { c ->
+            repo.chats().collect { list ->
+                rows = list.map { c ->
                     ChatRow(
                         userId = c.user.id,
-                        name = c.user.displayName,
+                        name = c.user.name,
                         online = c.user.online,
-                        lastText = decryptOrPlaceholder(c.lastMessage.body),
-                        lastFromMe = c.lastMessage.senderId == myId,
-                        lastRead = c.lastMessage.readAt != null,
-                        time = c.lastMessage.createdAt,
+                        lastText = runCatching { crypto.decrypt(c.last.body) }.getOrDefault("🔒 Bu mesaj çözülemedi"),
+                        lastFromMe = c.last.senderId == myId,
+                        lastRead = c.last.readAt != null,
+                        time = c.last.createdAt,
                         unread = c.unread,
                     )
                 }
-                error = null
-            } catch (e: Exception) {
-                error = "Sohbetler yüklenemedi: ${e.message}"
-            } finally {
                 loading = false
             }
         }
+        viewModelScope.launch {
+            realtime.connected.collect { offline = !it }
+        }
     }
 
-    // Mesaj başka bir anahtarla şifrelendiyse (ör. uygulama yeniden kuruldu)
-    // çözülemez; uygulama çökmesin, kilit gösterelim.
-    private fun decryptOrPlaceholder(body: ByteArray): String =
-        runCatching { crypto.decrypt(body) }.getOrDefault("🔒 Bu mesaj çözülemedi")
+    /** Ekran açılınca sunucuyla eşitle; internet yoksa yerel veri kalır. */
+    fun refresh() {
+        viewModelScope.launch { runCatching { repo.refreshChats() } }
+    }
 }
