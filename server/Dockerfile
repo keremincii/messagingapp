@@ -10,7 +10,8 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api \
 # 2) Çalıştırma aşaması: içinde sadece binary'ler olan küçük bir imaj
 #    (Go derleyicisi ve kaynak kod sunucuya gitmez).
 FROM alpine:3.22
-RUN adduser -D -H app
+# /data: botun kimlik dosyası için; boş volume bu sahipliği devralır.
+RUN adduser -D -H app && mkdir /data && chown app /data
 USER app
 COPY --from=build /out/ /usr/local/bin/
 EXPOSE 8080
