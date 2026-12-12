@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Uygulama ikonu: konuşma balonu + içinde kilit (uçtan uca şifreli mesajlaşma).
+     Adaptive icon ön katmanı: 108x108, güvenli alan ortadaki 66x66. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Konuşma balonu -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,27 C38.5,27 26,38.2 26,52 C26,59.2 29.4,65.7 34.8,70.2 L31,81 L43.6,75.4 C46.9,76.5 50.4,77 54,77 C69.5,77 82,65.8 82,52 C82,38.2 69.5,27 54,27 Z" />
+
+    <!-- Kilidin halkası -->
+    <path
+        android:strokeColor="#128C7E"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M47.5,50 L47.5,45.5 C47.5,41.9 50.4,39 54,39 C57.6,39 60.5,41.9 60.5,45.5 L60.5,50" />
+
+    <!-- Kilidin gövdesi -->
+    <path
+        android:fillColor="#128C7E"
+        android:pathData="M44,50 L64,50 A2.5,2.5 0 0 1 66.5,52.5 L66.5,63.5 A2.5,2.5 0 0 1 64,66 L44,66 A2.5,2.5 0 0 1 41.5,63.5 L41.5,52.5 A2.5,2.5 0 0 1 44,50 Z" />
+
+    <!-- Anahtar deliği -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,54 A2.6,2.6 0 1 1 53.99,54 Z M52.8,58 L55.2,58 L55.6,62 L52.4,62 Z" />
+</vector>

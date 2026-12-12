@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.keremincii.mesajlas.ui.chats.Avatar
 import com.keremincii.mesajlas.ui.formatLastSeen
+import com.keremincii.mesajlas.ui.theme.appBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,6 +42,7 @@ fun SearchScreen(vm: SearchViewModel, onBack: () -> Unit, onPick: (userId: Long)
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri")
                     }
                 },
+                colors = appBarColors(),
             )
         },
     ) { padding ->
@@ -67,7 +69,7 @@ fun SearchScreen(vm: SearchViewModel, onBack: () -> Unit, onPick: (userId: Long)
                             Text(user.displayName, fontWeight = FontWeight.SemiBold)
                             Text(
                                 if (user.online) "çevrimiçi" else formatLastSeen(user.lastSeen),
-                                style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }

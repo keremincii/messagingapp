@@ -44,14 +44,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.keremincii.mesajlas.ui.chats.Avatar
-import com.keremincii.mesajlas.ui.chats.TickBlue
-import com.keremincii.mesajlas.ui.chats.WhatsGreen
 import com.keremincii.mesajlas.ui.formatLastSeen
 import com.keremincii.mesajlas.ui.formatTime
-
-private val ChatBackground = Color(0xFFECE5DD)
-private val MyBubble = Color(0xFFDCF8C6)
-private val TheirBubble = Color.White
+import com.keremincii.mesajlas.ui.theme.Green
+import com.keremincii.mesajlas.ui.theme.LocalChatPalette
+import com.keremincii.mesajlas.ui.theme.TickBlue
+import com.keremincii.mesajlas.ui.theme.appBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,10 +83,10 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                colors = appBarColors(),
             )
         },
-        containerColor = ChatBackground,
+        containerColor = LocalChatPalette.current.background,
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             LazyColumn(
@@ -115,23 +113,25 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun E2ENotice() {
+    val p = LocalChatPalette.current
     Row(
         Modifier.fillMaxWidth().padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
     ) {
         Row(
-            Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFFFF3C4)).padding(8.dp),
+            Modifier.clip(RoundedCornerShape(8.dp)).background(p.notice).padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.Lock, contentDescription = null, Modifier.size(14.dp))
+            Icon(Icons.Filled.Lock, contentDescription = null, Modifier.size(14.dp), tint = p.meta)
             Spacer(Modifier.width(6.dp))
-            Text("Mesajlar uçtan uca şifrelidir.", style = MaterialTheme.typography.bodySmall)
+            Text("Mesajlar uçtan uca şifrelidir.", style = MaterialTheme.typography.bodySmall, color = p.meta)
         }
     }
 }
 
 @Composable
 private fun BubbleItem(b: Bubble) {
+    val p = LocalChatPalette.current
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = if (b.mine) Arrangement.End else Arrangement.Start,
@@ -140,18 +140,18 @@ private fun BubbleItem(b: Bubble) {
             Modifier
                 .widthIn(max = 300.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (b.mine) MyBubble else TheirBubble)
+                .background(if (b.mine) p.myBubble else p.theirBubble)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
-            Text(b.text)
+            Text(b.text, color = p.bubbleText)
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                Text(formatTime(b.time), style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                Text(formatTime(b.time), style = MaterialTheme.typography.labelSmall, color = p.meta)
                 if (b.mine) {
                     Spacer(Modifier.width(4.dp))
                     Icon(
                         if (b.read) Icons.Filled.DoneAll else Icons.Filled.Done,
                         contentDescription = if (b.read) "Okundu" else "Gönderildi",
-                        tint = if (b.read) TickBlue else Color.Gray,
+                        tint = if (b.read) TickBlue else p.meta,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -175,8 +175,8 @@ private fun InputBar(text: String, enabled: Boolean, onChange: (String) -> Unit,
             colors = TextFieldDefaults.colors(
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White,
+                focusedContainerColor = LocalChatPalette.current.theirBubble,
+                unfocusedContainerColor = LocalChatPalette.current.theirBubble,
             ),
         )
         Spacer(Modifier.width(8.dp))
@@ -185,7 +185,7 @@ private fun InputBar(text: String, enabled: Boolean, onChange: (String) -> Unit,
             enabled = enabled && text.isNotBlank(),
             shape = CircleShape,
             modifier = Modifier.size(52.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = WhatsGreen),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Green),
         ) {
             Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Gönder", tint = Color.White)
         }

@@ -37,9 +37,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.keremincii.mesajlas.ui.formatTime
-
-val WhatsGreen = Color(0xFF25D366)
-val TickBlue = Color(0xFF34B7F1)
+import com.keremincii.mesajlas.ui.theme.Green
+import com.keremincii.mesajlas.ui.theme.TickBlue
+import com.keremincii.mesajlas.ui.theme.appBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,18 +53,19 @@ fun ChatsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = {
-                Column {
-                    Text("Mesajlaş")
-                    // Bağlantı yokken yerel kopya gösteriliyor, kullanıcı bilsin.
-                    if (vm.offline) Text(
-                        "Bağlanıyor…", style = MaterialTheme.typography.bodySmall, color = Color.Gray,
-                    )
-                }
-            })
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Mesajlaş", fontWeight = FontWeight.SemiBold)
+                        // Bağlantı yokken yerel kopya gösteriliyor, kullanıcı bilsin.
+                        if (vm.offline) Text("Bağlanıyor…", style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                colors = appBarColors(),
+            )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onNewChat, containerColor = WhatsGreen) {
+            FloatingActionButton(onClick = onNewChat, containerColor = Green) {
                 Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "Yeni sohbet", tint = Color.White)
             }
         },
@@ -105,7 +106,7 @@ private fun ChatRowItem(row: ChatRow, onClick: () -> Unit) {
                 Text(
                     formatTime(row.time),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (row.unread > 0) WhatsGreen else Color.Gray,
+                    color = if (row.unread > 0) Green else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -113,14 +114,14 @@ private fun ChatRowItem(row: ChatRow, onClick: () -> Unit) {
                     Icon(
                         if (row.lastRead) Icons.Filled.DoneAll else Icons.Filled.Done,
                         contentDescription = null,
-                        tint = if (row.lastRead) TickBlue else Color.Gray,
+                        tint = if (row.lastRead) TickBlue else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(
                     row.lastText, Modifier.weight(1f),
-                    color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (row.unread > 0) UnreadBadge(row.unread)
             }
@@ -135,12 +136,12 @@ fun Avatar(name: String, online: Boolean) {
             Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleLarge)
+            Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
         }
         if (online) {
             Box(
                 Modifier.align(Alignment.BottomEnd).size(14.dp).clip(CircleShape)
-                    .background(Color.White).padding(2.dp).clip(CircleShape).background(WhatsGreen),
+                    .background(MaterialTheme.colorScheme.surface).padding(2.dp).clip(CircleShape).background(Green),
             )
         }
     }
@@ -149,7 +150,7 @@ fun Avatar(name: String, online: Boolean) {
 @Composable
 private fun UnreadBadge(count: Int) {
     Box(
-        Modifier.padding(start = 8.dp).size(22.dp).clip(CircleShape).background(WhatsGreen),
+        Modifier.padding(start = 8.dp).size(22.dp).clip(CircleShape).background(Green),
         contentAlignment = Alignment.Center,
     ) {
         Text(

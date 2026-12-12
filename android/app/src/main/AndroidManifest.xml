@@ -9,10 +9,11 @@
         android:name=".MesajlasApp"
         android:allowBackup="false"
         android:label="Mesajlaş"
-        android:icon="@android:drawable/sym_action_chat"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/Theme.Mesajlas">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sadece uygulama açılırken (Compose çizmeden önce) görünen pencere teması.
+         Asıl renkler ui/theme/Theme.kt içinde. -->
+    <style name="Theme.Mesajlas" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

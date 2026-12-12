@@ -6,7 +6,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
@@ -26,6 +25,7 @@ import com.keremincii.mesajlas.ui.register.RegisterScreen
 import com.keremincii.mesajlas.ui.register.RegisterViewModel
 import com.keremincii.mesajlas.ui.search.SearchScreen
 import com.keremincii.mesajlas.ui.search.SearchViewModel
+import com.keremincii.mesajlas.ui.theme.MesajlasTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
         val app = application as MesajlasApp
 
         setContent {
-            MaterialTheme {
+            MesajlasTheme {
                 val nav = rememberNavController()
                 // Kayıtlıysa doğrudan sohbetlere, değilse kayıt ekranına.
                 val start = if (app.session.isRegistered) "chats" else "register"
