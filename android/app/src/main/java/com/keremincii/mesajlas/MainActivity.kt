@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
                         val userId = entry.arguments!!.getLong("userId")
                         ChatScreen(
                             vm = vm {
-                                ChatViewModel(app.repo, app.crypto, app.realtime, app.session.userId, userId)
+                                ChatViewModel(app.repo, app.crypto, app.photos, app.realtime, app.session.userId, userId)
                             },
                             onBack = { nav.popBackStack() },
                         )

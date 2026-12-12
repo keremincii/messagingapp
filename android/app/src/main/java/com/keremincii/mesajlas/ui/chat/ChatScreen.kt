@@ -44,7 +44,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.keremincii.mesajlas.ui.chats.Avatar
+import com.keremincii.mesajlas.data.Content
 import com.keremincii.mesajlas.ui.formatLastSeen
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import com.keremincii.mesajlas.ui.formatTime
 import com.keremincii.mesajlas.ui.theme.Green
 import com.keremincii.mesajlas.ui.theme.LocalChatPalette
@@ -96,16 +110,24 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
             ) {
                 item { E2ENotice() }
-                items(vm.bubbles, key = { it.id }) { BubbleItem(it) }
+                items(vm.bubbles, key = { it.id }) { BubbleItem(it, vm::loadImage) }
             }
             vm.error?.let {
                 Text(it, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error)
+            }
+            if (vm.sending) LinearProgressIndicator(Modifier.fillMaxWidth())
+            // Android'in kendi fotoğraf seçicisi: depolama izni gerektirmez.
+            val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                if (uri != null) vm.sendPhoto(uri)
             }
             InputBar(
                 text = vm.input,
                 enabled = vm.other != null && !vm.sending,
                 onChange = vm::onInputChange,
                 onSend = vm::send,
+                onAttach = {
+                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
             )
         }
     }
@@ -130,7 +152,7 @@ private fun E2ENotice() {
 }
 
 @Composable
-private fun BubbleItem(b: Bubble) {
+private fun BubbleItem(b: Bubble, loadImage: suspend (Content.Image) -> ImageBitmap?) {
     val p = LocalChatPalette.current
     Row(
         Modifier.fillMaxWidth(),
@@ -143,7 +165,10 @@ private fun BubbleItem(b: Bubble) {
                 .background(if (b.mine) p.myBubble else p.theirBubble)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
-            Text(b.text, color = p.bubbleText)
+            when (val c = b.content) {
+                is Content.Text -> Text(c.text, color = p.bubbleText)
+                is Content.Image -> EncryptedImage(c, loadImage)
+            }
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 Text(formatTime(b.time), style = MaterialTheme.typography.labelSmall, color = p.meta)
                 if (b.mine) {
@@ -160,12 +185,42 @@ private fun BubbleItem(b: Bubble) {
     }
 }
 
+/** Şifreli fotoğrafı arka planda indirip çözer; o sırada yer tutucu gösterir. */
 @Composable
-private fun InputBar(text: String, enabled: Boolean, onChange: (String) -> Unit, onSend: () -> Unit) {
+private fun EncryptedImage(img: Content.Image, load: suspend (Content.Image) -> ImageBitmap?) {
+    // produceState: bir coroutine başlatır, sonucunu Compose durumu olarak verir.
+    val bitmap by produceState<ImageBitmap?>(null, img.id) { value = load(img) }
+    val shape = RoundedCornerShape(8.dp)
+    val bm = bitmap
+    if (bm != null) {
+        Image(
+            bm, contentDescription = "Fotoğraf",
+            modifier = Modifier.width(240.dp).aspectRatio(bm.width.toFloat() / bm.height).clip(shape),
+            contentScale = ContentScale.Crop,
+        )
+    } else {
+        Box(
+            Modifier.size(240.dp, 180.dp).clip(shape).background(LocalChatPalette.current.background),
+            contentAlignment = Alignment.Center,
+        ) { CircularProgressIndicator(Modifier.size(28.dp)) }
+    }
+}
+
+@Composable
+private fun InputBar(
+    text: String,
+    enabled: Boolean,
+    onChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onAttach: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        IconButton(onClick = onAttach, enabled = enabled) {
+            Icon(Icons.Filled.Image, contentDescription = "Fotoğraf gönder", tint = LocalChatPalette.current.meta)
+        }
         TextField(
             value = text,
             onValueChange = onChange,

@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.keremincii.mesajlas.data.ChatRepository
+import com.keremincii.mesajlas.data.Content
 import com.keremincii.mesajlas.data.Crypto
 import com.keremincii.mesajlas.data.Realtime
 import kotlinx.coroutines.launch
@@ -46,7 +47,7 @@ class ChatsViewModel(
                         userId = c.user.id,
                         name = c.user.name,
                         online = c.user.online,
-                        lastText = runCatching { crypto.decrypt(c.last.body) }.getOrDefault("🔒 Bu mesaj çözülemedi"),
+                        lastText = runCatching { Content.preview(Content.decode(crypto.decrypt(c.last.body))) }.getOrDefault("🔒 Bu mesaj çözülemedi"),
                         lastFromMe = c.last.senderId == myId,
                         lastRead = c.last.readAt != null,
                         time = c.last.createdAt,

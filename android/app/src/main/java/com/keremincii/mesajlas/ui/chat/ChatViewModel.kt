@@ -1,21 +1,29 @@
 package com.keremincii.mesajlas.ui.chat
 
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.keremincii.mesajlas.data.ChatRepository
+import com.keremincii.mesajlas.data.Content
+import com.keremincii.mesajlas.data.Photos
 import com.keremincii.mesajlas.data.Crypto
 import com.keremincii.mesajlas.data.Realtime
 import com.keremincii.mesajlas.data.SendRequest
 import com.keremincii.mesajlas.data.local.UserEntity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Ekrandaki bir mesaj balonu (şifresi çözülmüş). */
 data class Bubble(
     val id: Long,
-    val text: String,
+    val content: Content,
     val mine: Boolean,
     val time: String,
     val read: Boolean,
@@ -24,6 +32,7 @@ data class Bubble(
 class ChatViewModel(
     private val repo: ChatRepository,
     private val crypto: Crypto,
+    private val photos: Photos,
     realtime: Realtime,
     private val myId: Long,
     private val otherId: Long,
@@ -42,7 +51,9 @@ class ChatViewModel(
 
     // Her mesajı bir kez çöz, sonra hatırla (liste her güncellendiğinde
     // bütün mesajları baştan çözmeyelim).
-    private val decrypted = HashMap<Long, String>()
+    private val decrypted = HashMap<Long, Content>()
+    // Çözülmüş fotoğraflar: kaydırınca tekrar tekrar indirip çözmeyelim.
+    private val images = HashMap<Long, ImageBitmap>()
     private var lastReadSent = 0L
 
     init {
@@ -54,8 +65,9 @@ class ChatViewModel(
                 bubbles = list.map { m ->
                     Bubble(
                         id = m.id,
-                        text = decrypted.getOrPut(m.id) {
-                            runCatching { crypto.decrypt(m.body) }.getOrDefault("🔒 Bu mesaj çözülemedi")
+                        content = decrypted.getOrPut(m.id) {
+                            runCatching { Content.decode(crypto.decrypt(m.body)) }
+                                .getOrDefault(Content.Text("🔒 Bu mesaj çözülemedi"))
                         },
                         mine = m.senderId == myId,
                         time = m.createdAt,
@@ -90,26 +102,56 @@ class ChatViewModel(
      */
     fun send() {
         val text = input.trim()
-        val receiver = other ?: return
-        if (text.isEmpty() || sending) return
-        sending = true
-        viewModelScope.launch {
-            try {
-                repo.send(
-                    SendRequest(
-                        receiverId = otherId,
-                        bodyForReceiver = crypto.encrypt(text, receiver.publicKey),
-                        bodyForSender = crypto.encrypt(text, crypto.publicKey),
-                    )
-                )
-                input = ""
-                error = null
-            } catch (e: Exception) {
-                error = "Gönderilemedi, internet bağlantını kontrol et."
-            } finally {
-                sending = false
+        if (text.isEmpty()) return
+        sendContent { Content.Text(text) }.invokeOnCompletion { if (error == null) input = "" }
+    }
+
+    /**
+     * Fotoğraf gönderimi:
+     * 1) küçült, 2) rastgele anahtarla AES-GCM ile şifrele, 3) sunucuya yükle,
+     * 4) "dosya no + anahtar" bilgisini normal mesaj gibi HPKE ile şifreleyip gönder.
+     */
+    fun sendPhoto(uri: Uri) {
+        sendContent {
+            withContext(Dispatchers.Default) {
+                val key = Photos.newKey()
+                val sealed = Photos.seal(photos.compress(uri), key)
+                Content.Image(repo.upload(sealed), key)
             }
         }
+    }
+
+    private fun sendContent(build: suspend () -> Content) = viewModelScope.launch {
+        val receiver = other ?: return@launch
+        if (sending) return@launch
+        sending = true
+        try {
+            val plain = Content.encode(build())
+            repo.send(
+                SendRequest(
+                    receiverId = otherId,
+                    bodyForReceiver = crypto.encrypt(plain, receiver.publicKey),
+                    bodyForSender = crypto.encrypt(plain, crypto.publicKey),
+                )
+            )
+            error = null
+        } catch (e: Exception) {
+            error = "Gönderilemedi, internet bağlantını kontrol et."
+        } finally {
+            sending = false
+        }
+    }
+
+    /** Fotoğrafı (gerekirse indirip) çözer ve ekrana çizilebilir hale getirir. */
+    suspend fun loadImage(img: Content.Image): ImageBitmap? {
+        images[img.id]?.let { return it }
+        return runCatching {
+            val sealed = repo.attachment(img.id)
+            withContext(Dispatchers.Default) {
+                val jpeg = Photos.open(sealed, img.key)
+                BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size).asImageBitmap()
+            }
+        }.getOrNull()?.also { images[img.id] = it }
     }
 
     /** Karşı tarafın bana attığı son mesaja kadar "okudum" de. */

@@ -7,3 +7,6 @@ bin/
 
 # demo botunun kimligi (ozel anahtar + token)
 bot-state.json
+
+# rapor (ogrenci no iceriyor, repoya konmuyor)
+rapor/

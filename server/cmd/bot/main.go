@@ -13,10 +13,15 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"image"
+	_ "image/jpeg"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -174,7 +179,15 @@ func (b *bot) reply(ctx context.Context, ws *websocket.Conn, m *message) error {
 	if err != nil {
 		return fmt.Errorf("çözülemedi: %w", err)
 	}
-	log.Printf("<- %d: %s", m.SenderID, text)
+	log.Printf("<- %d: %q", m.SenderID, text)
+
+	reply := []byte("🤖 Aldım: " + string(text))
+	if desc, ok, err := b.describePhoto(text); ok {
+		if err != nil {
+			return err
+		}
+		reply = []byte("🤖 Fotoğrafı aldım ve çözdüm: " + desc)
+	}
 
 	// Biraz "okuyormuş" gibi bekle, sonra mavi tik.
 	time.Sleep(time.Second)
@@ -197,7 +210,6 @@ func (b *bot) reply(ctx context.Context, ws *websocket.Conn, m *message) error {
 	if err != nil {
 		return err
 	}
-	reply := []byte("🤖 Aldım: " + string(text))
 	forReceiver, err := to.Encrypt(reply, contextInfo)
 	if err != nil {
 		return err
@@ -215,6 +227,58 @@ func (b *bot) reply(ctx context.Context, ws *websocket.Conn, m *message) error {
 	}
 	log.Printf("-> %d: %s", m.SenderID, reply)
 	return nil
+}
+
+// Android'deki Content.Image ile aynı biçim: \x01 + {"id":..,"key":".."}.
+type photoRef struct {
+	ID  int64  `json:"id"`
+	Key []byte `json:"key"`
+}
+
+// describePhoto, mesaj bir fotoğrafsa onu indirip AES-GCM ile çözer ve
+// boyutunu döndürür. Böylece uçtan uca şifrelemenin fotoğrafta da
+// çalıştığı gösterilir.
+func (b *bot) describePhoto(text []byte) (string, bool, error) {
+	if len(text) == 0 || text[0] != 0x01 {
+		return "", false, nil
+	}
+	var ref photoRef
+	if err := json.Unmarshal(text[1:], &ref); err != nil {
+		return "", true, err
+	}
+
+	req, _ := http.NewRequest("GET", fmt.Sprintf("%s/attachments/%d", b.base, ref.ID), nil)
+	req.Header.Set("Authorization", "Bearer "+b.token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", true, err
+	}
+	defer resp.Body.Close()
+	sealed, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", true, err
+	}
+
+	block, err := aes.NewCipher(ref.Key)
+	if err != nil {
+		return "", true, err
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", true, err
+	}
+	if len(sealed) < gcm.NonceSize() {
+		return "", true, errors.New("ek çok kısa")
+	}
+	jpeg, err := gcm.Open(nil, sealed[:gcm.NonceSize()], sealed[gcm.NonceSize():], nil)
+	if err != nil {
+		return "", true, fmt.Errorf("fotoğraf çözülemedi: %w", err)
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(jpeg))
+	if err != nil {
+		return "", true, err
+	}
+	return fmt.Sprintf("%dx%d, %d KB", cfg.Width, cfg.Height, len(jpeg)/1024), true, nil
 }
 
 func (b *bot) call(method, path string, in, out any) error {

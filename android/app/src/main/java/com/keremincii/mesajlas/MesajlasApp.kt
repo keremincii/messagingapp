@@ -4,6 +4,7 @@ import android.app.Application
 import com.keremincii.mesajlas.data.Api
 import com.keremincii.mesajlas.data.ChatRepository
 import com.keremincii.mesajlas.data.Crypto
+import com.keremincii.mesajlas.data.Photos
 import com.keremincii.mesajlas.data.Realtime
 import com.keremincii.mesajlas.data.Session
 import com.keremincii.mesajlas.data.local.AppDatabase
@@ -28,6 +29,7 @@ class MesajlasApp : Application() {
     lateinit var http: OkHttpClient private set
     lateinit var realtime: Realtime private set
     lateinit var repo: ChatRepository private set
+    lateinit var photos: Photos private set
 
     val json = Json { ignoreUnknownKeys = true }
 
@@ -65,6 +67,8 @@ class MesajlasApp : Application() {
             realtime = realtime,
             myId = { session.userId },
             scope = appScope,
+            attachmentDir = filesDir.resolve("attachments").apply { mkdirs() },
         )
+        photos = Photos(contentResolver)
     }
 }

@@ -7,6 +7,8 @@ import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -36,7 +38,17 @@ interface Api {
 
     @POST("messages")
     suspend fun send(@Body req: SendRequest): Message
+
+    /** Şifrelenmiş fotoğrafı ham bayt olarak yükler. */
+    @POST("attachments")
+    suspend fun upload(@Body data: RequestBody): Uploaded
+
+    @GET("attachments/{id}")
+    suspend fun attachment(@Path("id") id: Long): ResponseBody
 }
+
+@Serializable
+data class Uploaded(val id: Long)
 
 // --- JSON modelleri (Go'daki struct'ların aynısı) ---
 

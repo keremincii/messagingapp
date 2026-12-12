@@ -8,6 +8,9 @@ import com.keremincii.mesajlas.data.local.UserEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.time.OffsetDateTime
 
 /**
@@ -25,6 +28,7 @@ class ChatRepository(
     private val realtime: Realtime,
     private val myId: () -> Long,
     scope: CoroutineScope,
+    private val attachmentDir: File,
 ) {
     /** Şu an ekranda açık olan sohbet; o kişiden gelen mesaj okunmamış sayılmaz. */
     @Volatile var openPeer: Long? = null
@@ -32,7 +36,13 @@ class ChatRepository(
     init {
         scope.launch { realtime.events.collect { runCatching { onEvent(it) } } }
         // Bağlantı her kurulduğunda sohbet listesini sunucuyla eşitle.
-        scope.launch { realtime.connected.collect { if (it) runCatching { refreshChats() } } }
+        scope.launch {
+            realtime.connected.collect { connected ->
+                // Bağlantı yokken kimin çevrimiçi olduğunu bilemeyiz: eski
+                // "çevrimiçi" bilgisini gösterme.
+                if (connected) runCatching { refreshChats() } else dao.setAllOffline()
+            }
+        }
     }
 
     fun chats(): Flow<List<ChatWithLast>> = dao.chats()
@@ -74,6 +84,25 @@ class ChatRepository(
 
     suspend fun send(req: SendRequest) {
         save(listOf(api.send(req)))
+    }
+
+    /** Şifreli fotoğrafı yükler, sunucudaki numarasını döndürür. */
+    suspend fun upload(sealed: ByteArray): Long {
+        val id = api.upload(sealed.toRequestBody("application/octet-stream".toMediaType())).id
+        File(attachmentDir, id.toString()).writeBytes(sealed) // gönderen tekrar indirmesin
+        return id
+    }
+
+    /**
+     * Şifreli fotoğrafı getirir: önce telefondaki kopyaya bakar, yoksa indirip
+     * saklar. Diskte de şifreli durur; sadece ekrana çizilirken çözülür.
+     */
+    suspend fun attachment(id: Long): ByteArray {
+        val file = File(attachmentDir, id.toString())
+        if (file.exists()) return file.readBytes()
+        val data = api.attachment(id).use { it.bytes() }
+        file.writeBytes(data)
+        return data
     }
 
     /** Karşı tarafa "okudum" de ve yereldeki okunmamış sayısını sıfırla. */

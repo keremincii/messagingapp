@@ -85,6 +85,9 @@ interface ChatDao {
     @Query("UPDATE chats SET syncedUpTo = :id WHERE peerId = :peerId")
     suspend fun setSyncedUpTo(peerId: Long, id: Long)
 
+    @Query("UPDATE users SET online = 0")
+    suspend fun setAllOffline()
+
     @Upsert suspend fun upsertUsers(users: List<UserEntity>)
     @Upsert suspend fun upsertMessages(messages: List<MessageEntity>)
 

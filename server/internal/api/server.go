@@ -26,6 +26,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /chats", s.requireAuth(s.listChats))
 	mux.HandleFunc("POST /messages", s.requireAuth(s.sendMessage))
 	mux.HandleFunc("GET /messages", s.requireAuth(s.listMessages))
+	mux.HandleFunc("POST /attachments", s.requireAuth(s.uploadAttachment))
+	mux.HandleFunc("GET /attachments/{id}", s.requireAuth(s.downloadAttachment))
 	mux.HandleFunc("GET /ws", s.requireAuth(s.serveWS))
 	return mux
 }
