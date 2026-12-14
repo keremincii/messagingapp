@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.core.graphics.scale
 import java.io.ByteArrayOutputStream
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -32,9 +33,9 @@ class Photos(private val resolver: ContentResolver) {
 
         // 3) Tam boyuta ölçekle ve sıkıştır.
         val scale = MAX_SIDE.toFloat() / maxOf(decoded.width, decoded.height)
-        val bitmap = if (scale < 1f) Bitmap.createScaledBitmap(
-            decoded, (decoded.width * scale).toInt(), (decoded.height * scale).toInt(), true,
-        ) else decoded
+        val bitmap = if (scale < 1f) {
+            decoded.scale((decoded.width * scale).toInt(), (decoded.height * scale).toInt())
+        } else decoded
         return ByteArrayOutputStream().use {
             bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it)
             it.toByteArray()

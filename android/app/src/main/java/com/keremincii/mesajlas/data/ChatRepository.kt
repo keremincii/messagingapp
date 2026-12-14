@@ -6,6 +6,8 @@ import com.keremincii.mesajlas.data.local.ChatWithLast
 import com.keremincii.mesajlas.data.local.MessageEntity
 import com.keremincii.mesajlas.data.local.UserEntity
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaType
@@ -21,6 +23,9 @@ import java.time.OffsetDateTime
  *   ekran da veritabanı değiştiği için kendiliğinden güncellenir.
  *
  * Böylece internet yokken de son bilinen veri gösterilir (offline-first).
+ *
+ * Bütün fonksiyonlar "main-safe": ana iş parçacığından çağrılabilir, dosya
+ * ve ağ işlemleri kendi içinde arka plana geçer.
  */
 class ChatRepository(
     private val api: Api,
@@ -34,13 +39,13 @@ class ChatRepository(
     @Volatile var openPeer: Long? = null
 
     init {
-        scope.launch { realtime.events.collect { runCatching { onEvent(it) } } }
+        scope.launch { realtime.events.collect { runSuspendCatching { onEvent(it) } } }
         // Bağlantı her kurulduğunda sohbet listesini sunucuyla eşitle.
         scope.launch {
             realtime.connected.collect { connected ->
                 // Bağlantı yokken kimin çevrimiçi olduğunu bilemeyiz: eski
                 // "çevrimiçi" bilgisini gösterme.
-                if (connected) runCatching { refreshChats() } else dao.setAllOffline()
+                if (connected) runSuspendCatching { refreshChats() } else dao.setAllOffline()
             }
         }
     }
@@ -89,7 +94,9 @@ class ChatRepository(
     /** Şifreli fotoğrafı yükler, sunucudaki numarasını döndürür. */
     suspend fun upload(sealed: ByteArray): Long {
         val id = api.upload(sealed.toRequestBody("application/octet-stream".toMediaType())).id
-        File(attachmentDir, id.toString()).writeBytes(sealed) // gönderen tekrar indirmesin
+        withContext(Dispatchers.IO) {
+            File(attachmentDir, id.toString()).writeBytes(sealed) // gönderen tekrar indirmesin
+        }
         return id
     }
 
@@ -97,12 +104,12 @@ class ChatRepository(
      * Şifreli fotoğrafı getirir: önce telefondaki kopyaya bakar, yoksa indirip
      * saklar. Diskte de şifreli durur; sadece ekrana çizilirken çözülür.
      */
-    suspend fun attachment(id: Long): ByteArray {
+    suspend fun attachment(id: Long): ByteArray = withContext(Dispatchers.IO) {
         val file = File(attachmentDir, id.toString())
-        if (file.exists()) return file.readBytes()
+        if (file.exists()) return@withContext file.readBytes()
         val data = api.attachment(id).use { it.bytes() }
         file.writeBytes(data)
-        return data
+        data
     }
 
     /** Karşı tarafa "okudum" de ve yereldeki okunmamış sayısını sıfırla. */

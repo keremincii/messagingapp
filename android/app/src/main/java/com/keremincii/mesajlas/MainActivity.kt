@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
                     composable("register") {
                         Box(Modifier.safeDrawingPadding()) {
                             RegisterScreen(
-                                vm = vm { RegisterViewModel(app.api, app.crypto, app.session) },
+                                vm = vm { RegisterViewModel(app.api, app.crypto, app.session, app.realtime) },
                                 onRegistered = {
                                     nav.navigate("chats") { popUpTo("register") { inclusive = true } }
                                 },
@@ -53,7 +53,6 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("chats") {
                         // Kayıtlı kullanıcı buraya ilk geldiğinde anlık bağlantıyı aç.
-                        app.realtime.start()
                         ChatsScreen(
                             vm = vm { ChatsViewModel(app.repo, app.crypto, app.realtime, app.session.userId) },
                             onOpenChat = { id -> nav.navigate("chat/$id") },

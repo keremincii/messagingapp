@@ -1,6 +1,9 @@
 package com.keremincii.mesajlas
 
 import android.app.Application
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.keremincii.mesajlas.data.Api
 import com.keremincii.mesajlas.data.ChatRepository
 import com.keremincii.mesajlas.data.Crypto
@@ -70,5 +73,14 @@ class MesajlasApp : Application() {
             attachmentDir = filesDir.resolve("attachments").apply { mkdirs() },
         )
         photos = Photos(contentResolver)
+
+        // WebSocket sadece uygulama ekrandayken açık (ProcessLifecycleOwner:
+        // bütün uygulamanın ön plan / arka plan durumu).
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                if (session.isRegistered) realtime.start()
+            }
+            override fun onStop(owner: LifecycleOwner) = realtime.stop()
+        })
     }
 }

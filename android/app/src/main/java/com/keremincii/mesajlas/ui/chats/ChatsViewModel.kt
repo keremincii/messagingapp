@@ -9,6 +9,10 @@ import com.keremincii.mesajlas.data.ChatRepository
 import com.keremincii.mesajlas.data.Content
 import com.keremincii.mesajlas.data.Crypto
 import com.keremincii.mesajlas.data.Realtime
+import com.keremincii.mesajlas.data.runSuspendCatching
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Ekranda gösterilecek, şifresi çözülmüş sohbet satırı. */
@@ -41,8 +45,10 @@ class ChatsViewModel(
         // Ekran yerel veritabanını dinler; ağdan gelen her güncelleme
         // önce veritabanına yazıldığı için liste kendiliğinden yenilenir.
         viewModelScope.launch {
-            repo.chats().collect { list ->
-                rows = list.map { c ->
+            // Şifre çözme CPU işi: ana iş parçacığını (UI) meşgul etmesin diye
+            // map arka planda (Dispatchers.Default) çalışır, sonuç UI'da toplanır.
+            repo.chats().map { list ->
+                list.map { c ->
                     ChatRow(
                         userId = c.user.id,
                         name = c.user.name,
@@ -54,6 +60,8 @@ class ChatsViewModel(
                         unread = c.unread,
                     )
                 }
+            }.flowOn(Dispatchers.Default).collect {
+                rows = it
                 loading = false
             }
         }
@@ -64,6 +72,6 @@ class ChatsViewModel(
 
     /** Ekran açılınca sunucuyla eşitle; internet yoksa yerel veri kalır. */
     fun refresh() {
-        viewModelScope.launch { runCatching { repo.refreshChats() } }
+        viewModelScope.launch { runSuspendCatching { repo.refreshChats() } }
     }
 }

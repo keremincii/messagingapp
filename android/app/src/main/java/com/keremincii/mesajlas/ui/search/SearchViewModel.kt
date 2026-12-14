@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.keremincii.mesajlas.data.Api
 import com.keremincii.mesajlas.data.User
+import com.keremincii.mesajlas.data.runSuspendCatching
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -35,12 +36,9 @@ class SearchViewModel(private val api: Api) : ViewModel() {
         }
         searchJob = viewModelScope.launch {
             delay(300)
-            try {
-                results = api.searchUsers(value.trim())
-                error = null
-            } catch (e: Exception) {
-                error = "Arama başarısız: ${e.message}"
-            }
+            runSuspendCatching { api.searchUsers(value.trim()) }
+                .onSuccess { results = it; error = null }
+                .onFailure { error = "Arama başarısız. İnternet bağlantını kontrol et." }
         }
     }
 }

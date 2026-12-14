@@ -17,7 +17,11 @@ import com.keremincii.mesajlas.data.Realtime
 import com.keremincii.mesajlas.data.SendRequest
 import com.keremincii.mesajlas.data.local.UserEntity
 import kotlinx.coroutines.Dispatchers
+import com.keremincii.mesajlas.data.runSuspendCatching
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.withContext
 
 /** Ekrandaki bir mesaj balonu (şifresi çözülmüş). */
@@ -61,8 +65,9 @@ class ChatViewModel(
 
         viewModelScope.launch { repo.user(otherId).collect { other = it } }
         viewModelScope.launch {
-            repo.messages(otherId).collect { list ->
-                bubbles = list.map { m ->
+            // Şifre çözme arka planda (Dispatchers.Default), sonuç UI'da.
+            repo.messages(otherId).map { list ->
+                list.map { m ->
                     Bubble(
                         id = m.id,
                         content = decrypted.getOrPut(m.id) {
@@ -74,13 +79,15 @@ class ChatViewModel(
                         read = m.readAt != null,
                     )
                 }
+            }.flowOn(Dispatchers.Default).collect {
+                bubbles = it
                 markRead()
             }
         }
         // Bağlantı her (yeniden) kurulduğunda: kişinin güncel bilgisi + kaçırılan mesajlar.
         viewModelScope.launch {
             realtime.connected.collect { connected ->
-                if (connected) runCatching {
+                if (connected) runSuspendCatching {
                     repo.refreshUser(otherId)
                     repo.syncMessages(otherId)
                     // Çevrimdışıyken gönderilemeyen "okudum" bilgisini şimdi gönder.
@@ -135,6 +142,8 @@ class ChatViewModel(
                 )
             )
             error = null
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             error = "Gönderilemedi, internet bağlantını kontrol et."
         } finally {
@@ -145,7 +154,7 @@ class ChatViewModel(
     /** Fotoğrafı (gerekirse indirip) çözer ve ekrana çizilebilir hale getirir. */
     suspend fun loadImage(img: Content.Image): ImageBitmap? {
         images[img.id]?.let { return it }
-        return runCatching {
+        return runSuspendCatching {
             val sealed = repo.attachment(img.id)
             withContext(Dispatchers.Default) {
                 val jpeg = Photos.open(sealed, img.key)

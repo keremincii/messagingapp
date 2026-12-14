@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -25,6 +26,11 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun RegisterScreen(vm: RegisterViewModel, onRegistered: () -> Unit) {
+    // Kayıt bitince bir kere yönlendir. LaunchedEffect, yan etkileri (sayfa
+    // değiştirmek gibi) çizim sırasında değil, kontrollü şekilde çalıştırır.
+    LaunchedEffect(vm.registered) {
+        if (vm.registered) onRegistered()
+    }
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -47,7 +53,7 @@ fun RegisterScreen(vm: RegisterViewModel, onRegistered: () -> Unit) {
         Spacer(Modifier.height(16.dp))
 
         Button(
-            onClick = { vm.register(onRegistered) },
+            onClick = vm::register,
             enabled = !vm.loading,
             modifier = Modifier.fillMaxWidth(),
         ) {

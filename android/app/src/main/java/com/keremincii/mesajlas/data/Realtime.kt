@@ -3,6 +3,7 @@ package com.keremincii.mesajlas.data
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -61,15 +62,15 @@ class Realtime(
     val connected: StateFlow<Boolean> = _connected
 
     @Volatile private var socket: WebSocket? = null
-    private var started = false
+    private var loop: Job? = null
     private var backoff = MIN_BACKOFF
 
     /** Bağlantı döngüsünü başlatır. Birden fazla çağrılması zararsızdır. */
     @Synchronized
     fun start() {
-        if (started) return
-        started = true
-        scope.launch {
+        if (loop?.isActive == true) return
+        backoff = MIN_BACKOFF
+        loop = scope.launch {
             while (isActive) {
                 val closed = CompletableDeferred<Unit>()
                 // Token'ı OkHttp interceptor'ı ekler (MesajlasApp).
@@ -81,6 +82,20 @@ class Realtime(
                 backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF)
             }
         }
+    }
+
+    /**
+     * Bağlantıyı kapatır (uygulama arka plana geçince). Arka planda açık
+     * bağlantı pil tüketir; ayrıca karşı taraf bizi doğru şekilde "son
+     * görülme" olarak görür.
+     */
+    @Synchronized
+    fun stop() {
+        loop?.cancel()
+        loop = null
+        socket?.close(1000, null)
+        socket = null
+        _connected.value = false
     }
 
     /** "with kullanıcısının upTo'ya kadarki mesajlarını okudum." */
