@@ -3,7 +3,7 @@ package api
 import (
 	"errors"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -30,7 +30,7 @@ func (s *Server) uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		`INSERT INTO attachments (owner_id, data) VALUES ($1, $2) RETURNING id`,
 		userID(r), data,
 	).Scan(&id); err != nil {
-		log.Println("upload attachment:", err)
+		slog.Error("upload attachment", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -53,7 +53,7 @@ func (s *Server) downloadAttachment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Println("download attachment:", err)
+		slog.Error("download attachment", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}

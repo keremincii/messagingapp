@@ -2,7 +2,7 @@ package api
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -24,7 +24,7 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	defer c.CloseNow()
 
 	if s.hub.add(me, c) {
-		s.hub.broadcast(me, event{Type: "presence", UserID: me, Online: ptr(true)})
+		s.hub.broadcast(me, event{Type: "presence", UserID: me, Online: new(true)})
 	}
 	defer s.disconnected(me, c)
 
@@ -77,10 +77,10 @@ func (s *Server) disconnected(me int64, c *websocket.Conn) {
 		`UPDATE users SET last_seen = now() WHERE id = $1 RETURNING last_seen`, me,
 	).Scan(&lastSeen)
 	if err != nil {
-		log.Println("last_seen:", err)
+		slog.Error("last_seen", "err", err)
 		return
 	}
-	s.hub.broadcast(me, event{Type: "presence", UserID: me, Online: ptr(false), LastSeen: &lastSeen})
+	s.hub.broadcast(me, event{Type: "presence", UserID: me, Online: new(false), LastSeen: &lastSeen})
 }
 
 func (s *Server) handleClientEvent(ctx context.Context, me int64, in clientEvent) {
@@ -99,12 +99,10 @@ func (s *Server) markRead(ctx context.Context, me, with, upTo int64) {
 		with, me, upTo,
 	)
 	if err != nil {
-		log.Println("mark read:", err)
+		slog.Error("mark read", "err", err)
 		return
 	}
 	if tag.RowsAffected() > 0 {
 		s.hub.send(with, event{Type: "read", UserID: me, UpTo: upTo})
 	}
 }
-
-func ptr[T any](v T) *T { return &v }

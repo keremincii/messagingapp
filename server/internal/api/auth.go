@@ -4,9 +4,10 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 )
 
 type registerRequest struct {
@@ -19,15 +20,20 @@ type registerResponse struct {
 	Token string `json:"token"`
 }
 
+// POST /register: isim ve açık anahtarla kayıt. Şifre yoktur; kimlik,
+// burada üretilen token'dır ve veritabanında sadece SHA-256 özeti tutulur.
+// Token yüksek entropili rastgele bir değer olduğu için bcrypt gibi yavaş
+// bir özet fonksiyonuna gerek yoktur; bcrypt, tahmin edilebilir insan
+// şifreleri içindir.
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	var req registerRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&req); err != nil {
 		http.Error(w, "invalid json", http.StatusBadRequest)
 		return
 	}
 
 	req.DisplayName = strings.TrimSpace(req.DisplayName)
-	if req.DisplayName == "" || len(req.DisplayName) > 50 || len(req.PublicKey) == 0 {
+	if req.DisplayName == "" || utf8.RuneCountInString(req.DisplayName) > 50 || len(req.PublicKey) == 0 {
 		http.Error(w, "display_name and public_key required", http.StatusBadRequest)
 		return
 	}
@@ -42,7 +48,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		req.DisplayName, req.PublicKey, hash[:],
 	).Scan(&id)
 	if err != nil {
-		log.Println("register:", err)
+		slog.Error("register", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}

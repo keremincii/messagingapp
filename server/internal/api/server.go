@@ -1,3 +1,7 @@
+// Package api, Mesajlaş sunucusunun HTTP uçlarını ve WebSocket hub'ını içerir.
+//
+// Sunucu mesaj içeriklerini göremez: telefonlar mesajları uçtan uca şifreler,
+// burada sadece şifreli baytlar saklanır ve iletilir.
 package api
 
 import (
@@ -7,15 +11,21 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// Server, HTTP uçlarının ortak bağımlılıklarını tutar.
 type Server struct {
 	db  *pgxpool.Pool
 	hub *hub
 }
 
+// New, veritabanı havuzunu kullanan yeni bir sunucu oluşturur.
 func New(db *pgxpool.Pool) *Server {
 	return &Server{db: db, hub: newHub()}
 }
 
+// CloseConnections bütün WebSocket bağlantılarını kapatır (sunucu kapanırken).
+func (s *Server) CloseConnections() { s.hub.closeAll() }
+
+// Routes, bütün uçları bağlanmış http.Handler'ı döndürür.
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)

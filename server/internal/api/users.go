@@ -2,7 +2,7 @@ package api
 
 import (
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -24,16 +24,16 @@ func (s *Server) getUser(w http.ResponseWriter, r *http.Request, id int64) {
 	err := s.db.QueryRow(r.Context(),
 		`SELECT id, display_name, public_key, last_seen FROM users WHERE id = $1`, id,
 	).Scan(&u.ID, &u.DisplayName, &u.PublicKey, &u.LastSeen)
-	u.Online = s.hub.isOnline(id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.Error(w, "user not found", http.StatusNotFound)
 		return
 	}
 	if err != nil {
-		log.Println("get user:", err)
+		slog.Error("get user", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
+	u.Online = s.hub.isOnline(id)
 	writeJSON(w, http.StatusOK, u)
 }
 
@@ -60,6 +60,8 @@ func (s *Server) searchUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Query'nin hatası bilerek yok sayılır: pgx, sorgu hatasını rows
+	// üzerinden taşır ve CollectRows onu döndürür (pgx'in önerdiği kullanım).
 	rows, _ := s.db.Query(r.Context(),
 		`SELECT id, display_name, public_key, last_seen
 		   FROM users
@@ -75,7 +77,7 @@ func (s *Server) searchUsers(w http.ResponseWriter, r *http.Request) {
 		return u, err
 	})
 	if err != nil {
-		log.Println("search users:", err)
+		slog.Error("search users", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}

@@ -1,7 +1,7 @@
 package api
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
@@ -51,7 +51,7 @@ func (s *Server) listChats(w http.ResponseWriter, r *http.Request) {
 		return c, err
 	})
 	if err != nil {
-		log.Println("list chats:", err)
+		slog.Error("list chats", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}

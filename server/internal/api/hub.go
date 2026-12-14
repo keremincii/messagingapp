@@ -85,8 +85,25 @@ func (h *hub) broadcast(except int64, v any) {
 func write(targets []*websocket.Conn, v any) {
 	for _, c := range targets {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		wsjson.Write(ctx, c, v)
+		// Hata bilerek yok sayılır: bağlantı kopmuşsa o bağlantının okuma
+		// döngüsü bunu zaten fark edip bağlantıyı temizler.
+		_ = wsjson.Write(ctx, c, v)
 		cancel()
+	}
+}
+
+// closeAll, bütün bağlantılara "sunucu kapanıyor" (1001) der.
+func (h *hub) closeAll() {
+	h.mu.Lock()
+	var all []*websocket.Conn
+	for _, cs := range h.conns {
+		for c := range cs {
+			all = append(all, c)
+		}
+	}
+	h.mu.Unlock()
+	for _, c := range all {
+		c.Close(websocket.StatusGoingAway, "server shutting down")
 	}
 }
 

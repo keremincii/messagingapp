@@ -3,7 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -56,7 +56,7 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Println("send message:", err)
+		slog.Error("send message", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -100,7 +100,7 @@ func (s *Server) listMessages(w http.ResponseWriter, r *http.Request) {
 	)
 	msgs, err := pgx.CollectRows(rows, pgx.RowToStructByPos[message])
 	if err != nil {
-		log.Println("list messages:", err)
+		slog.Error("list messages", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}

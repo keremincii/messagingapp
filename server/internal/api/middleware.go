@@ -4,7 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -34,7 +34,7 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if err != nil {
-			log.Println("auth:", err)
+			slog.Error("auth", "err", err)
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
