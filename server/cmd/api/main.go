@@ -56,6 +56,9 @@ func run() error {
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
+	// ══ SUNUM 33: Graceful shutdown ══
+	//    docker stop gelince yeni istek alınmaz, süren istekler bitirilir, WebSocket'ler kapatılır.
+
 	// Shutdown, devralınmış (hijack) WebSocket bağlantılarını beklemez;
 	// onları biz kapatırız, telefonlar da kendiliğinden yeniden bağlanır.
 	httpSrv.RegisterOnShutdown(srv.CloseConnections)

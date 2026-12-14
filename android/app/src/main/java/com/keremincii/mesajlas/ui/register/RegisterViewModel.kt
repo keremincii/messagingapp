@@ -31,6 +31,8 @@ class RegisterViewModel(
     var error by mutableStateOf<String?>(null)
         private set
 
+    // ══ SUNUM 24: Olay = durum ══
+    //    ViewModel ekrana 'git' demez, registered=true yapar. Ekran LaunchedEffect ile bakıp yönlendirir.
     /**
      * Kayıt bitti mi? ViewModel ekrana "şimdi şu sayfaya git" diye komut
      * vermez (callback tutmak bellek sızıntısına yol açabilir); sadece durumu

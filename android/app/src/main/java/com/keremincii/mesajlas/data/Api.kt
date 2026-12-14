@@ -16,6 +16,9 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 import kotlin.io.encoding.Base64
 
+// ══ SUNUM 11: Retrofit ══
+//    Sadece arayüz yazıyoruz (@GET, @POST), kodu Retrofit kendisi üretir.
+//    suspend: istek bitene kadar thread'i bloklamadan bekler (coroutine).
 /** Go sunucusunun REST uçları. Retrofit bu arayüzün kodunu kendisi üretir. */
 interface Api {
     @POST("register")
@@ -61,6 +64,8 @@ data class RegisterRequest(
 @Serializable
 data class RegisterResponse(val id: Long, val token: String)
 
+// ══ SUNUM 13: data class ══
+//    equals, hashCode, toString, copy otomatik gelir. JSON modelleri için ideal.
 @Serializable
 data class User(
     val id: Long,
@@ -94,6 +99,8 @@ data class SendRequest(
     @SerialName("body_for_sender") @Serializable(Base64Bytes::class) val bodyForSender: ByteArray,
 )
 
+// ══ SUNUM 12: Base64 = şifreleme DEĞİL, taşıma biçimi ══
+//    Şifreli veri ikili (binary); JSON metin taşır. Go []byte'ı Base64 yazar, burada çeviriyoruz.
 /**
  * Go, []byte alanlarını JSON'da Base64 metin olarak yazar.
  * kotlinx.serialization ise ByteArray'i varsayılan olarak sayı dizisi yapar.

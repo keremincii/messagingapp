@@ -13,6 +13,9 @@ import (
 
 type ctxKey struct{}
 
+// ══ SUNUM 29: Middleware ══
+//    Her korumalı istekte önce token kontrol edilir, kullanıcı id'si context'e konur.
+
 // requireAuth, isteği "Authorization: Bearer <token>" header'ına göre doğrular
 // ve kullanıcının id'sini context'e koyup asıl handler'ı çağırır.
 func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {

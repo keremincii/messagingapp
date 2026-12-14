@@ -45,6 +45,8 @@ class ChatsViewModel(
         // Ekran yerel veritabanını dinler; ağdan gelen her güncelleme
         // önce veritabanına yazıldığı için liste kendiliğinden yenilenir.
         viewModelScope.launch {
+            // ══ SUNUM 21: Flow + flowOn ══
+            //    map içindeki şifre çözme arka planda (Dispatchers.Default), collect UI'da. Ekran donmaz.
             // Şifre çözme CPU işi: ana iş parçacığını (UI) meşgul etmesin diye
             // map arka planda (Dispatchers.Default) çalışır, sonuç UI'da toplanır.
             repo.chats().map { list ->

@@ -29,6 +29,9 @@ type message struct {
 
 const maxBody = 64 << 10 // 64 KB
 
+// ══ SUNUM 32: Mesaj kaydet + anında ilet ══
+//    Önce veritabanına (şifreli). Alıcı bağlıysa WebSocket ile hemen gider, değilse bağlanınca çeker.
+
 // POST /messages: şifreli mesajı kaydeder.
 func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	me := userID(r)

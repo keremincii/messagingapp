@@ -3,6 +3,9 @@ package com.keremincii.mesajlas.data
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+// ══ SUNUM 10: sealed interface ══
+//    Content ya Text ya Image olabilir, başka bir şey olamaz.
+//    'when' ile kontrol ederken derleyici her durumu ele aldık mı diye denetler.
 /**
  * Bir mesajın şifrelenmeden önceki içeriği: düz yazı ya da fotoğraf.
  *

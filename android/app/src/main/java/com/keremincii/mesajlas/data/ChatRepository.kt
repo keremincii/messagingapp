@@ -15,6 +15,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.time.OffsetDateTime
 
+// ══ SUNUM 16: Repository + tek gerçek kaynak (offline-first) ══
+//    Ağdan gelen HER ŞEY önce Room'a yazılır, ekranlar SADECE Room'u dinler.
+//    Bu yüzden internet yokken de son veriler görünür.
 /**
  * Verinin tek kaynağı (single source of truth): Room veritabanı.
  *
@@ -67,6 +70,9 @@ class ChatRepository(
         dao.upsertUsers(listOf(api.user(peerId).toEntity()))
     }
 
+    // ══ SUNUM 17: Testte bulduğumuz hata: eksik geçmiş ══
+    //    Eskiden 'yereldeki en büyük id'den sonrasını çek' deniyordu, eski mesajlar gelmiyordu.
+    //    Çözüm: syncedUpTo = sunucudan eksiksiz çekilen son id. 100'erli sayfalar.
     /**
      * Eksiksiz çektiğim son mesajdan sonrakileri sunucudan çekip yerele yazar.
      * Sunucu en fazla 100 mesaj döndürür, bu yüzden sayfa sayfa devam eder.

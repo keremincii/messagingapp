@@ -39,6 +39,8 @@ class MainActivity : ComponentActivity() {
                 // Kayıtlıysa doğrudan sohbetlere, değilse kayıt ekranına.
                 val start = if (app.session.isRegistered) "chats" else "register"
 
+                // ══ SUNUM 04: Ekranlar arası geçiş (Navigation Compose) ══
+                //    Her composable("route") bir ekran. chat/{userId}: parametreli route.
                 // Ekranlar arası geçiş haritası. Her composable(...) bir "route".
                 NavHost(nav, startDestination = start) {
                     composable("register") {
@@ -87,5 +89,8 @@ class MainActivity : ComponentActivity() {
 
 /** ViewModel'i parametreleriyle oluşturan kısayol (elle dependency injection). */
 @Composable
+// ══ SUNUM 05: ViewModel oluşturma ══
+//    viewModel(): ekran döndürülünce aynı ViewModel'i geri verir, veri kaybolmaz.
+//    reified: generic tipi çalışma anında kullanabilmek için (inline gerekir).
 private inline fun <reified VM : ViewModel> vm(crossinline create: () -> VM): VM =
     viewModel(factory = viewModelFactory { initializer { create() } })

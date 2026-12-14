@@ -67,6 +67,9 @@ import com.keremincii.mesajlas.ui.theme.appBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+// ══ SUNUM 25: Composable ekran ══
+//    @Composable fonksiyon 'ekran şöyle görünsün' der. LazyColumn sadece görünen satırları çizer.
+//    LaunchedEffect: yan etkiler (en alta kaydırma) çizim sırasında değil, kontrollü çalışır.
 fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
     val listState = rememberLazyListState()
 
@@ -187,6 +190,8 @@ private fun BubbleItem(b: Bubble, loadImage: suspend (Content.Image) -> ImageBit
 
 /** Şifreli fotoğrafı arka planda indirip çözer; o sırada yer tutucu gösterir. */
 @Composable
+// ══ SUNUM 26: produceState ══
+//    Arka planda fotoğrafı indirip çözen bir coroutine başlatır; bitene kadar yükleniyor gösterilir.
 private fun EncryptedImage(img: Content.Image, load: suspend (Content.Image) -> ImageBitmap?) {
     // produceState: bir coroutine başlatır, sonucunu Compose durumu olarak verir.
     val bitmap by produceState<ImageBitmap?>(null, img.id) { value = load(img) }
