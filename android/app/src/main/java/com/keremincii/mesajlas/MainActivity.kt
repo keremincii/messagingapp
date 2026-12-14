@@ -40,7 +40,6 @@ class MainActivity : ComponentActivity() {
                 val start = if (app.session.isRegistered) "chats" else "register"
 
                 // Ekranlar arası geçiş
-                // Her composable("route") bir ekran. Kayıtlıysa sohbetlerden, değilse kayıttan başlar.
                 // Ekranlar arası geçiş haritası. Her composable(...) bir "route".
                 NavHost(nav, startDestination = start) {
                     composable("register") {

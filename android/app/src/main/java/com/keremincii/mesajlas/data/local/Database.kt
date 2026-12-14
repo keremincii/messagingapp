@@ -53,7 +53,6 @@ data class ChatWithLast(
 )
 
 // Room
-// @Entity = tablo, @Dao = sorgular. Flow döndüren sorgu: tablo değişince ekran kendiliğinden güncellenir.
 @Dao
 interface ChatDao {
     // Flow: tablo her değiştiğinde yeni listeyi kendiliğinden yayınlar.

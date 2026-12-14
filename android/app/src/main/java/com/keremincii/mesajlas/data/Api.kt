@@ -17,8 +17,6 @@ import retrofit2.http.Query
 import kotlin.io.encoding.Base64
 
 // Retrofit
-// Sadece arayüz yazılır (@GET, @POST), kodu Retrofit üretir. suspend: beklerken ekran donmaz.
-// Base64Bytes (aşağıda): Base64 şifreleme DEĞİL, şifreli baytları JSON'da taşıma biçimi.
 /** Go sunucusunun REST uçları. Retrofit bu arayüzün kodunu kendisi üretir. */
 interface Api {
     @POST("register")

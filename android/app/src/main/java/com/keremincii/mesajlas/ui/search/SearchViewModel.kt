@@ -24,7 +24,6 @@ class SearchViewModel(private val api: Api) : ViewModel() {
     private var searchJob: Job? = null
 
     // Debounce
-    // Her harfte istek atılmaz: 300 ms beklenir, yeni harf gelirse önceki arama iptal edilir.
     /**
      * Her harfte sunucuya istek atmamak için "debounce": yazmayı 300 ms
      * bırakınca ara. Yeni harf gelirse önceki bekleyen arama iptal edilir.

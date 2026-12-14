@@ -68,7 +68,6 @@ import com.keremincii.mesajlas.ui.theme.appBarColors
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 // Composable ekran
-// LazyColumn: sadece ekranda görünen balonları çizer. LaunchedEffect: yeni mesajda en alta kaydırır.
 fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
     val listState = rememberLazyListState()
 

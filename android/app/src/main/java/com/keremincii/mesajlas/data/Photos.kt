@@ -52,7 +52,6 @@ class Photos(private val resolver: ContentResolver) {
         fun newKey(): ByteArray = ByteArray(32).also(random::nextBytes)
 
         // AES-256-GCM
-        // iv: her seferinde yeni rastgele 12 bayt. GCM: veri yolda değişirse çözme hata verir.
         /** AES-256-GCM ile şifreler. Çıktı: nonce + şifreli veri + doğrulama etiketi. */
         fun seal(data: ByteArray, key: ByteArray): ByteArray {
             val iv = ByteArray(IV_SIZE).also(random::nextBytes)

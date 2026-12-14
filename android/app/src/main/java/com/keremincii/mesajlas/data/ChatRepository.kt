@@ -16,8 +16,6 @@ import java.io.File
 import java.time.OffsetDateTime
 
 // Çevrimdışı çalışma
-// Ağdan gelen HER ŞEY önce telefondaki Room veritabanına yazılır, ekranlar SADECE Room'u okur.
-// Bu yüzden internet yokken de eski mesajlar görünür.
 /**
  * Verinin tek kaynağı (single source of truth): Room veritabanı.
  *
@@ -71,7 +69,6 @@ class ChatRepository(
     }
 
     // Sohbet açılınca eşitleme
-    // Sunucudaki mesajlar çekilip Room'a yazılır; zaten olanlar tekrar eklenmez (@Upsert).
     /**
      * Sohbetin bütün geçmişini sunucudan çekip yerele yazar. Zaten olan
      * mesajlar tekrar eklenmez (@Upsert: varsa güncelle, yoksa ekle).

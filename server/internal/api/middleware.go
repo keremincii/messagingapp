@@ -14,7 +14,6 @@ import (
 type ctxKey struct{}
 
 // Middleware
-// Korumalı her istekte önce token kontrol edilir, kullanıcının kim olduğu buradan belirlenir.
 
 // requireAuth, isteği "Authorization: Bearer <token>" header'ına göre doğrular
 // ve kullanıcının id'sini context'e koyup asıl handler'ı çağırır.
