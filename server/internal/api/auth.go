@@ -38,7 +38,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// ══ SUNUM 28: Token: veritabanında sadece özeti ══
+	// ══ SUNUM 16: Token: veritabanında sadece özeti ══
 	//    Veritabanı çalınsa bile token'lar kullanılamaz. bcrypt gerekmez: token rastgele, tahmin edilemez.
 	token := rand.Text()
 	hash := sha256.Sum256([]byte(token))

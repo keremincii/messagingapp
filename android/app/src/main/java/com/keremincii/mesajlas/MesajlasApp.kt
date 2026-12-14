@@ -1,9 +1,6 @@
 package com.keremincii.mesajlas
 
 import android.app.Application
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
 import com.keremincii.mesajlas.data.Api
 import com.keremincii.mesajlas.data.ChatRepository
 import com.keremincii.mesajlas.data.Crypto
@@ -20,9 +17,9 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
-// ══ SUNUM 01: Bağımlılıkların kurulduğu yer (manuel DI) ══
-//    Api, Crypto, Room, WebSocket burada BİR KEZ oluşturulur, ekranlara verilir.
-//    Hilt gibi kütüphane yok: küçük projede elle vermek daha anlaşılır.
+// ══ SUNUM 01: Bağımlılıklar burada kurulur ══
+//    Api, Crypto, Room, WebSocket BİR KEZ oluşturulur, ekranlara verilir (elle dependency injection).
+//    Interceptor: her isteğe 'Authorization: Bearer <token>' otomatik eklenir.
 /**
  * Uygulama açılınca bir kere oluşur. Bağımlılıkları (Api, Crypto, Session)
  * burada kurup ekranlara veriyoruz: elle dependency injection.
@@ -50,8 +47,6 @@ class MesajlasApp : Application() {
 
         // Her isteğe token'ı ekleyen interceptor.
         http = OkHttpClient.Builder()
-            // ══ SUNUM 02: Token her isteğe otomatik eklenir ══
-            //    Interceptor: OkHttp her istekte buradan geçer, 'Authorization: Bearer <token>' ekler.
             .addInterceptor { chain ->
                 val token = session.token
                 val req = if (token == null) chain.request() else
@@ -79,15 +74,7 @@ class MesajlasApp : Application() {
         )
         photos = Photos(contentResolver)
 
-        // ══ SUNUM 03: Uygulama arka plana geçince WebSocket kapanır ══
-        //    onStart = ekrana geldi, onStop = arka plana gitti. Pil + doğru 'son görülme'.
-        // WebSocket sadece uygulama ekrandayken açık (ProcessLifecycleOwner:
-        // bütün uygulamanın ön plan / arka plan durumu).
-        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) {
-                if (session.isRegistered) realtime.start()
-            }
-            override fun onStop(owner: LifecycleOwner) = realtime.stop()
-        })
+        // Kayıtlıysa anlık bağlantıyı başlat (yeni kullanıcıda kayıttan sonra başlar).
+        if (session.isRegistered) realtime.start()
     }
 }

@@ -10,8 +10,6 @@ import com.keremincii.mesajlas.data.Content
 import com.keremincii.mesajlas.data.Crypto
 import com.keremincii.mesajlas.data.Realtime
 import com.keremincii.mesajlas.data.runSuspendCatching
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -45,10 +43,6 @@ class ChatsViewModel(
         // Ekran yerel veritabanını dinler; ağdan gelen her güncelleme
         // önce veritabanına yazıldığı için liste kendiliğinden yenilenir.
         viewModelScope.launch {
-            // ══ SUNUM 21: Flow + flowOn ══
-            //    map içindeki şifre çözme arka planda (Dispatchers.Default), collect UI'da. Ekran donmaz.
-            // Şifre çözme CPU işi: ana iş parçacığını (UI) meşgul etmesin diye
-            // map arka planda (Dispatchers.Default) çalışır, sonuç UI'da toplanır.
             repo.chats().map { list ->
                 list.map { c ->
                     ChatRow(
@@ -62,7 +56,7 @@ class ChatsViewModel(
                         unread = c.unread,
                     )
                 }
-            }.flowOn(Dispatchers.Default).collect {
+            }.collect {
                 rows = it
                 loading = false
             }

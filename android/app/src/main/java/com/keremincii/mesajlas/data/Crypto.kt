@@ -9,7 +9,7 @@ import com.google.crypto.tink.TinkProtoKeysetFormat
 import com.google.crypto.tink.hybrid.HybridConfig
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
 
-// ══ SUNUM 06: Uçtan uca şifreleme (E2E) ══
+// ══ SUNUM 04: Uçtan uca şifreleme ══
 //    Telefon kendi anahtar çiftini üretir. Özel anahtar Android Keystore'da, telefondan çıkmaz.
 //    Açık anahtar sunucuya gider; başkaları bize onunla şifreler, sadece biz açarız.
 //    HPKE = X25519 (ortak sır) + HKDF (anahtar türetme) + AES-256-GCM (şifreleme).

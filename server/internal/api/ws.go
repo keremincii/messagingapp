@@ -44,8 +44,6 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	// ══ SUNUM 31: Ping ══
-	//    İnternet aniden kesilirse TCP fark etmez; 30 sn'de bir ping, cevap yoksa bağlantı kapatılır.
 	t := time.NewTicker(pingInterval)
 	defer t.Stop()
 	for {

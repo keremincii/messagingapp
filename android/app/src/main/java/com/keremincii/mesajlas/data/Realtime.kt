@@ -39,10 +39,9 @@ private data class ClientEvent(
     @SerialName("up_to") val upTo: Long,
 )
 
-// ══ SUNUM 14: WebSocket: anlık mesaj ══
-//    REST'te telefon sorar, sunucu cevaplar. WebSocket'te bağlantı açık kalır, sunucu ilk kendisi yazabilir.
-//    StateFlow 'connected': son değeri tutar (Bağlanıyor… yazısı buna bağlı).
-//    SharedFlow 'events': gelen olayları yayınlar, değer tutmaz.
+// ══ SUNUM 09: WebSocket: anlık mesaj ══
+//    Bağlantı açık kalır, sunucu yeni mesajı anında gönderir. connected: 'Bağlanıyor…' yazısı buna bağlı.
+//    Koparsa 1, 2, 4… en fazla 30 sn bekleyip tekrar bağlanır (exponential backoff).
 /**
  * Sunucuya sürekli açık WebSocket bağlantısı.
  *
@@ -82,26 +81,10 @@ class Realtime(
                 closed.await()
                 socket = null
                 _connected.value = false
-                // ══ SUNUM 15: Exponential backoff ══
-                //    Bağlantı koparsa 1, 2, 4, 8… en fazla 30 sn bekleyip tekrar dener. Sunucuyu boğmamak için.
                 delay(backoff)
                 backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF)
             }
         }
-    }
-
-    /**
-     * Bağlantıyı kapatır (uygulama arka plana geçince). Arka planda açık
-     * bağlantı pil tüketir; ayrıca karşı taraf bizi doğru şekilde "son
-     * görülme" olarak görür.
-     */
-    @Synchronized
-    fun stop() {
-        loop?.cancel()
-        loop = null
-        socket?.close(1000, null)
-        socket = null
-        _connected.value = false
     }
 
     /** "with kullanıcısının upTo'ya kadarki mesajlarını okudum." */

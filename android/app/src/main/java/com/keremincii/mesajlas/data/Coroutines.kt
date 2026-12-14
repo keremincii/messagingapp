@@ -2,8 +2,6 @@ package com.keremincii.mesajlas.data
 
 import kotlin.coroutines.cancellation.CancellationException
 
-// ══ SUNUM 19: Coroutine iptali yutulmamalı ══
-//    runCatching iptali (CancellationException) de yakalar. Aramada hızlı yazınca iptal 'hata' gibi görünüyordu.
 /**
  * [runCatching]'in coroutine'lere uygun hali.
  *

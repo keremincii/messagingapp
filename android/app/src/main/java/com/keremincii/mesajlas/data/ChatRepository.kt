@@ -15,9 +15,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.time.OffsetDateTime
 
-// ══ SUNUM 16: Repository + tek gerçek kaynak (offline-first) ══
-//    Ağdan gelen HER ŞEY önce Room'a yazılır, ekranlar SADECE Room'u dinler.
-//    Bu yüzden internet yokken de son veriler görünür.
+// ══ SUNUM 10: Çevrimdışı çalışma ══
+//    Ağdan gelen HER ŞEY önce telefondaki Room veritabanına yazılır, ekranlar SADECE Room'u okur.
+//    Bu yüzden internet yokken de eski mesajlar görünür.
 /**
  * Verinin tek kaynağı (single source of truth): Room veritabanı.
  *
@@ -70,27 +70,20 @@ class ChatRepository(
         dao.upsertUsers(listOf(api.user(peerId).toEntity()))
     }
 
-    // ══ SUNUM 17: Testte bulduğumuz hata: eksik geçmiş ══
-    //    Eskiden 'yereldeki en büyük id'den sonrasını çek' deniyordu, eski mesajlar gelmiyordu.
-    //    Çözüm: syncedUpTo = sunucudan eksiksiz çekilen son id. 100'erli sayfalar.
+    // ══ SUNUM 12: Sohbet açılınca eşitleme ══
+    //    Sunucudaki mesajlar çekilip Room'a yazılır; zaten olanlar tekrar eklenmez (@Upsert).
     /**
-     * Eksiksiz çektiğim son mesajdan sonrakileri sunucudan çekip yerele yazar.
-     * Sunucu en fazla 100 mesaj döndürür, bu yüzden sayfa sayfa devam eder.
+     * Sohbetin bütün geçmişini sunucudan çekip yerele yazar. Zaten olan
+     * mesajlar tekrar eklenmez (@Upsert: varsa güncelle, yoksa ekle).
+     * Sunucu tek seferde en fazla 100 mesaj verdiği için sayfa sayfa ilerler.
      */
     suspend fun syncMessages(peerId: Long) {
-        var after = dao.syncedUpTo(peerId) ?: 0
-        while (true) {
+        var after = 0L
+        do {
             val page = api.messages(peerId, after)
-            if (page.isEmpty()) break
             save(page)
-            after = page.last().id
-            dao.setSyncedUpTo(peerId, after)
-            if (page.size < PAGE_SIZE) break
-        }
-    }
-
-    private companion object {
-        const val PAGE_SIZE = 100 // sunucudaki LIMIT ile aynı
+            after = page.lastOrNull()?.id ?: break
+        } while (page.size == 100)
     }
 
     suspend fun send(req: SendRequest) {

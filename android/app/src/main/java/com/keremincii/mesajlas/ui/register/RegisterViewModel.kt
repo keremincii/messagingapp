@@ -31,8 +31,6 @@ class RegisterViewModel(
     var error by mutableStateOf<String?>(null)
         private set
 
-    // ══ SUNUM 24: Olay = durum ══
-    //    ViewModel ekrana 'git' demez, registered=true yapar. Ekran LaunchedEffect ile bakıp yönlendirir.
     /**
      * Kayıt bitti mi? ViewModel ekrana "şimdi şu sayfaya git" diye komut
      * vermez (callback tutmak bellek sızıntısına yol açabilir); sadece durumu
@@ -47,6 +45,9 @@ class RegisterViewModel(
         error = null
     }
 
+    // ══ SUNUM 03: Kayıt: şifre yok ══
+    //    İsim + açık anahtar gönderilir, sunucu bir token verir, token telefonda saklanır (Session).
+    //    registered = true olunca ekran sohbetlere geçer (ViewModel ekrana komut vermez, durum değiştirir).
     fun register() {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) {

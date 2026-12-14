@@ -9,9 +9,6 @@ import (
 	"github.com/coder/websocket/wsjson"
 )
 
-// ══ SUNUM 30: Hub: kim çevrimiçi, kime anında iletilecek ══
-//    Birçok goroutine aynı map'e erişir → mutex. Ağa yazma kilit DIŞINDA (yavaş telefon herkesi bekletmesin).
-
 // hub, şu an çevrimiçi olan kullanıcıların WebSocket bağlantılarını tutar.
 // Bir kullanıcının birden fazla bağlantısı olabilir (ör. iki emülatör).
 type hub struct {

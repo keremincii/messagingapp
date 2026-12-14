@@ -18,7 +18,6 @@ import com.keremincii.mesajlas.data.SendRequest
 import com.keremincii.mesajlas.data.local.UserEntity
 import kotlinx.coroutines.Dispatchers
 import com.keremincii.mesajlas.data.runSuspendCatching
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -44,9 +43,9 @@ class ChatViewModel(
 
     var other by mutableStateOf<UserEntity?>(null)
         private set
-    // ══ SUNUM 22: Compose state ══
-    //    mutableStateOf: değer değişince bu değeri kullanan Composable'lar yeniden çizilir (recomposition).
-    //    'by': property delegate. private set: sadece ViewModel değiştirebilir.
+    // ══ SUNUM 13: Compose state ══
+    //    mutableStateOf: değer değişince onu kullanan ekran parçası yeniden çizilir.
+    //    private set: dışarıdan sadece okunur, sadece ViewModel değiştirir.
     var bubbles by mutableStateOf<List<Bubble>>(emptyList())
         private set
     var input by mutableStateOf("")
@@ -68,7 +67,6 @@ class ChatViewModel(
 
         viewModelScope.launch { repo.user(otherId).collect { other = it } }
         viewModelScope.launch {
-            // Şifre çözme arka planda (Dispatchers.Default), sonuç UI'da.
             repo.messages(otherId).map { list ->
                 list.map { m ->
                     Bubble(
@@ -82,7 +80,7 @@ class ChatViewModel(
                         read = m.readAt != null,
                     )
                 }
-            }.flowOn(Dispatchers.Default).collect {
+            }.collect {
                 bubbles = it
                 markRead()
             }
@@ -116,9 +114,9 @@ class ChatViewModel(
         sendContent { Content.Text(text) }.invokeOnCompletion { if (error == null) input = "" }
     }
 
-    // ══ SUNUM 08: Fotoğraf gönderme (hibrit şifreleme) ══
-    //    Fotoğraf rastgele AES anahtarıyla bir kez şifrelenip yüklenir.
-    //    Mesajın içine sadece 'dosya no + anahtar' konur, o da HPKE ile şifrelenir.
+    // ══ SUNUM 06: Fotoğraf gönderme ══
+    //    Fotoğraf küçültülür, rastgele bir AES anahtarıyla şifrelenip yüklenir.
+    //    Mesajın içine sadece 'dosya no + anahtar' konur, o da normal mesaj gibi şifrelenir.
     /**
      * Fotoğraf gönderimi:
      * 1) küçült, 2) rastgele anahtarla AES-GCM ile şifrele, 3) sunucuya yükle,
@@ -134,9 +132,9 @@ class ChatViewModel(
         }
     }
 
-    // ══ SUNUM 07: Mesaj neden İKİ kere şifreleniyor? ══
-    //    bodyForReceiver: alıcının anahtarıyla, o okusun.
-    //    bodyForSender: benim anahtarımla, ben de geçmişte okuyabileyim. Sunucu ikisini de açamaz.
+    // ══ SUNUM 05: Mesaj neden İKİ kere şifreleniyor? ══
+    //    bodyForReceiver: alıcının anahtarıyla, o okusun. bodyForSender: benim anahtarımla, ben de okuyayım.
+    //    Sunucu ikisini de açamaz.
     private fun sendContent(build: suspend () -> Content) = viewModelScope.launch {
         val receiver = other ?: return@launch
         if (sending) return@launch

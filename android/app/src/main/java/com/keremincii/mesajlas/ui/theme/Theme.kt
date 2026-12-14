@@ -82,8 +82,6 @@ private val DarkPalette = ChatPalette(
     onTopBar = Color(0xFFE9EDEF),
 )
 
-// ══ SUNUM 27: CompositionLocal + karanlık mod ══
-//    Renkler tek yerde; isSystemInDarkTheme() ile açık/koyu palet seçilir, alttaki her ekran okur.
 // CompositionLocal: ağacın altındaki her Composable'ın parametre almadan
 // erişebildiği değer. MaterialTheme.colorScheme de aynı yöntemle çalışır.
 val LocalChatPalette = staticCompositionLocalOf { LightPalette }

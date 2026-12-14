@@ -13,8 +13,8 @@ import (
 
 type ctxKey struct{}
 
-// ══ SUNUM 29: Middleware ══
-//    Her korumalı istekte önce token kontrol edilir, kullanıcı id'si context'e konur.
+// ══ SUNUM 17: Middleware ══
+//    Korumalı her istekte önce token kontrol edilir, kullanıcının kim olduğu buradan belirlenir.
 
 // requireAuth, isteği "Authorization: Bearer <token>" header'ına göre doğrular
 // ve kullanıcının id'sini context'e koyup asıl handler'ı çağırır.

@@ -3,8 +3,6 @@ package com.keremincii.mesajlas.data
 import android.content.Context
 import androidx.core.content.edit
 
-// ══ SUNUM 20: Oturum ══
-//    Kullanıcı adı / şifre yok. Kayıtta sunucunun verdiği token burada saklanır.
 /** Kayıttan dönen id ve token'ı telefonda saklar. */
 class Session(context: Context) {
 

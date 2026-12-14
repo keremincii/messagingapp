@@ -43,9 +43,6 @@ data class MessageEntity(
 data class ChatEntity(
     @PrimaryKey val peerId: Long,
     val unread: Int,
-    // Sunucudan bu id'ye kadarki geçmiş eksiksiz çekildi. Sohbet listesi
-    // sadece son mesajı getirdiği için "yereldeki en büyük id" buna güvenilemez.
-    val syncedUpTo: Long = 0,
 )
 
 /** Sohbet listesindeki bir satır: kişi + son mesaj + okunmamış sayısı. */
@@ -55,9 +52,8 @@ data class ChatWithLast(
     val unread: Int,
 )
 
-// ══ SUNUM 18: Room ══
-//    @Entity = tablo, @Dao = sorgular, @Database = veritabanı. SQL'i Room derleme anında kontrol eder.
-//    Flow döndüren sorgu: tablo değişince yeni sonucu kendiliğinden yayınlar.
+// ══ SUNUM 11: Room ══
+//    @Entity = tablo, @Dao = sorgular. Flow döndüren sorgu: tablo değişince ekran kendiliğinden güncellenir.
 @Dao
 interface ChatDao {
     // Flow: tablo her değiştiğinde yeni listeyi kendiliğinden yayınlar.
@@ -82,11 +78,6 @@ interface ChatDao {
     @Query("SELECT * FROM users WHERE id = :id")
     fun user(id: Long): Flow<UserEntity?>
 
-    @Query("SELECT syncedUpTo FROM chats WHERE peerId = :peerId")
-    suspend fun syncedUpTo(peerId: Long): Long?
-
-    @Query("UPDATE chats SET syncedUpTo = :id WHERE peerId = :peerId")
-    suspend fun setSyncedUpTo(peerId: Long, id: Long)
 
     @Query("UPDATE users SET online = 0")
     suspend fun setAllOffline()
@@ -130,7 +121,7 @@ interface ChatDao {
 
 @Database(
     entities = [UserEntity::class, MessageEntity::class, ChatEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
