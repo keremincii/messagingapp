@@ -40,12 +40,12 @@ class MessagingApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        session = Session(this)
-        crypto = Crypto(this)
+        session = Session(this) // giriş token'ı burada saklanır
+        crypto = Crypto(this) // ilk açılışta şifreleme anahtarı (keystore)
 
         // Her isteğe token'ı ekleyen interceptor.
         http = OkHttpClient.Builder()
-            .addInterceptor { chain ->
+            .addInterceptor { chain -> // her isteğe token ekler
                 val token = session.token
                 val req = if (token == null) chain.request() else
                     chain.request().newBuilder().header("Authorization", "Bearer $token").build()
@@ -53,24 +53,24 @@ class MessagingApp : Application() {
             }
             .build()
 
-        api = Retrofit.Builder()
+        api = Retrofit.Builder() // sunucuya REST istekleri
             .baseUrl(BuildConfig.BASE_URL)
             .client(http)
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
             .create(Api::class.java)
 
-        realtime = Realtime(http, json, BuildConfig.BASE_URL)
+        realtime = Realtime(http, json, BuildConfig.BASE_URL) // anlık mesaj (WebSocket)
 
         repo = ChatRepository(
             api = api,
-            dao = AppDatabase.create(this).chatDao(),
+            dao = AppDatabase.create(this).chatDao(), // telefondaki veritabanı (Room)
             realtime = realtime,
             myId = { session.userId },
             scope = appScope,
             attachmentDir = filesDir.resolve("attachments").apply { mkdirs() },
         )
-        photos = Photos(contentResolver)
+        photos = Photos(contentResolver) // fotoğraf küçültme + şifreleme
 
         // Kayıtlıysa anlık bağlantıyı başlat (yeni kullanıcıda kayıttan sonra başlar).
         if (session.isRegistered) realtime.start()
