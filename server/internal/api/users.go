@@ -42,7 +42,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	s.getUser(w, r, userID(r))
 }
 
-// GET /users/{id}: başka bir kullanıcının adı ve public key'i (mesajı şifrelemek için).
+// GET /users/{id}: kullanıcının adı ve açık anahtarı.
 func (s *Server) userByID(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
@@ -60,8 +60,7 @@ func (s *Server) searchUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Query'nin hatası bilerek yok sayılır: pgx, sorgu hatasını rows
-	// üzerinden taşır ve CollectRows onu döndürür (pgx'in önerdiği kullanım).
+	// hata CollectRows'ta döner (pgx kullanımı)
 	rows, _ := s.db.Query(r.Context(),
 		`SELECT id, display_name, public_key, last_seen
 		   FROM users
@@ -84,8 +83,7 @@ func (s *Server) searchUsers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, users)
 }
 
-// escapeLike, kullanıcının yazdığı % ve _ karakterlerini joker değil düz
-// karakter yapar. Yoksa "%" araması herkesi döndürürdü.
+// escapeLike, aramada % ve _ karakterlerini düz karakter yapar.
 func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }

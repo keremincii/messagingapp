@@ -16,8 +16,7 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 import kotlin.io.encoding.Base64
 
-// Retrofit
-/** Go sunucusunun REST uçları. Retrofit bu arayüzün kodunu kendisi üretir. */
+// Retrofit: sunucunun REST uçları
 interface Api {
     @POST("register")
     suspend fun register(@Body req: RegisterRequest): RegisterResponse
@@ -95,11 +94,7 @@ data class SendRequest(
     @SerialName("body_for_sender") @Serializable(Base64Bytes::class) val bodyForSender: ByteArray,
 )
 
-/**
- * Go, []byte alanlarını JSON'da Base64 metin olarak yazar.
- * kotlinx.serialization ise ByteArray'i varsayılan olarak sayı dizisi yapar.
- * Bu serializer iki tarafı uyumlu hale getirir.
- */
+// Base64 <-> ByteArray (şifreleme değil, JSON taşıma biçimi)
 object Base64Bytes : KSerializer<ByteArray> {
     override val descriptor = PrimitiveSerialDescriptor("Base64Bytes", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: ByteArray) = encoder.encodeString(Base64.encode(value))

@@ -39,15 +39,7 @@ private data class ClientEvent(
     @SerialName("up_to") val upTo: Long,
 )
 
-// WebSocket: anlık mesaj
-/**
- * Sunucuya sürekli açık WebSocket bağlantısı.
- *
- * - Gelen olayları [events] akışına yayınlar; hangi ekran ilgileniyorsa dinler.
- * - Bağlantı koparsa (internet gitti, sunucu yeniden başladı) kendiliğinden
- *   tekrar bağlanır. Her denemede bekleme süresi ikiye katlanır (1s, 2s, 4s…
- *   en fazla 30s): sunucu çökmüşse onu isteklerle boğmayalım (exponential backoff).
- */
+// WebSocket: anlık mesaj, kopunca 1-30 sn bekleyip tekrar bağlanır
 class Realtime(
     private val http: OkHttpClient,
     private val json: Json,
@@ -66,7 +58,7 @@ class Realtime(
     private var loop: Job? = null
     private var backoff = MIN_BACKOFF
 
-    /** Bağlantı döngüsünü başlatır. Birden fazla çağrılması zararsızdır. */
+    // Bağlantıyı başlat
     @Synchronized
     fun start() {
         if (loop?.isActive == true) return

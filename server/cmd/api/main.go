@@ -1,9 +1,4 @@
-// Command api, MessagingApp'in HTTP + WebSocket sunucusudur.
-//
-// Ayarlar ortam değişkenlerinden okunur:
-//
-//	DATABASE_URL  PostgreSQL bağlantısı (varsayılan: yerel geliştirme veritabanı)
-//	ADDR          dinlenecek adres (varsayılan: :8080)
+// Command api, MessagingApp'in HTTP + WebSocket sunucusudur (ayarlar: DATABASE_URL, ADDR).
 package main
 
 import (
@@ -22,9 +17,7 @@ import (
 )
 
 func main() {
-	// main sadece run'ı çağırır ve hatayı raporlar. Böylece run içindeki
-	// defer'lar (veritabanını kapatmak gibi) her durumda çalışır;
-	// log.Fatal/os.Exit defer'ları atlardı.
+	// hata olsa da run içindeki defer'lar çalışsın
 	if err := run(); err != nil {
 		slog.Error("sunucu durdu", "err", err)
 		os.Exit(1)
@@ -49,15 +42,11 @@ func run() error {
 	httpSrv := &http.Server{
 		Addr:    env("ADDR", ":8080"),
 		Handler: srv.Routes(),
-		// Varsayılan http.Server'da hiç zaman aşımı yoktur: başlığını çok
-		// yavaş gönderen istemciler bağlantıları sonsuza dek meşgul edebilir
-		// (Slowloris). WriteTimeout bilerek yok: WebSocket bağlantıları
-		// saatlerce açık kalır; gövde boyutları ise MaxBytesReader ile sınırlı.
+		// yavaş istemcilere karşı zaman aşımı (WebSocket için WriteTimeout yok)
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
-	// Shutdown, devralınmış (hijack) WebSocket bağlantılarını beklemez;
-	// onları biz kapatırız, telefonlar da kendiliğinden yeniden bağlanır.
+	// kapanırken WebSocket'leri de kapat
 	httpSrv.RegisterOnShutdown(srv.CloseConnections)
 
 	errc := make(chan error, 1)

@@ -9,14 +9,7 @@ import com.google.crypto.tink.TinkProtoKeysetFormat
 import com.google.crypto.tink.hybrid.HybridConfig
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
 
-// Uçtan uca şifreleme
-/**
- * Uçtan uca şifreleme. Google Tink + HPKE (X25519 + AES-256-GCM).
- *
- * - Private key ilk açılışta üretilir, Android Keystore'daki bir ana anahtarla
- *   şifrelenip SharedPreferences'ta saklanır. Telefondan hiç çıkmaz.
- * - Public key sunucuya gönderilir; başkaları bize mesajı onunla şifreler.
- */
+// Uçtan uca şifreleme: HPKE, gizli anahtar Keystore'da
 class Crypto(context: Context) {
 
     private val keyset = run {
@@ -48,8 +41,6 @@ class Crypto(context: Context) {
         decrypter.decrypt(cipher, CONTEXT).decodeToString()
 
     private companion object {
-        // Şifreli verinin hangi amaçla üretildiğini bağlar; başka bir
-        // bağlamda üretilmiş şifreli veri burada açılmaz.
-        val CONTEXT = "messagingapp-v1".encodeToByteArray()
+        val CONTEXT = "messagingapp-v1".encodeToByteArray() // şifreleme bağlam etiketi
     }
 }

@@ -13,10 +13,7 @@ import (
 
 type ctxKey struct{}
 
-// Middleware
-
-// requireAuth, isteği "Authorization: Bearer <token>" header'ına göre doğrular
-// ve kullanıcının id'sini context'e koyup asıl handler'ı çağırır.
+// requireAuth (Middleware), token'ı doğrular ve kullanıcı id'sini context'e koyar.
 func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")

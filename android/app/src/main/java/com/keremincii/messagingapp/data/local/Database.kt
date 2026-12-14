@@ -16,9 +16,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
-// Telefondaki yerel veritabanı (Room = SQLite'ın üzerine kurulu kütüphane).
-// İnternet yokken de sohbetler ve mesajlar buradan gösterilir.
-// Mesaj içerikleri burada da ŞİFRELİ saklanır; ekrana gelirken çözülür.
+// Telefondaki veritabanı (Room), mesajlar burada da şifreli
 
 @Entity(tableName = "users")
 data class UserEntity(
@@ -45,7 +43,7 @@ data class ChatEntity(
     val unread: Int,
 )
 
-/** Sohbet listesindeki bir satır: kişi + son mesaj + okunmamış sayısı. */
+// Sohbet listesi satırı
 data class ChatWithLast(
     @Embedded val user: UserEntity,
     @Embedded(prefix = "m_") val last: MessageEntity,
@@ -55,8 +53,7 @@ data class ChatWithLast(
 // Room
 @Dao
 interface ChatDao {
-    // Flow: tablo her değiştiğinde yeni listeyi kendiliğinden yayınlar.
-    // Ekranlar bunu dinler; veriyi kim yazarsa yazsın ekran güncellenir.
+    // Flow: tablo değişince ekran kendiliğinden güncellenir
     @Query(
         """
         SELECT u.*,
@@ -106,7 +103,7 @@ interface ChatDao {
     @Query("UPDATE users SET online = :online, lastSeen = COALESCE(:lastSeen, lastSeen) WHERE id = :id")
     suspend fun setPresence(id: Long, online: Boolean, lastSeen: String?)
 
-    /** Sunucudaki sohbet listesini yerel kopyaya yazar (eşitleme bilgisine dokunmadan). */
+    // Sohbet listesini kaydet
     @Transaction
     suspend fun saveChats(users: List<UserEntity>, lasts: List<MessageEntity>, unread: Map<Long, Int>) {
         upsertUsers(users)
@@ -127,8 +124,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
 
     companion object {
-        // Yerel veritabanı sunucunun bir önbelleği: şema değişince silip
-        // yeniden kurmak güvenli, her şey sunucudan tekrar çekilir.
+        // Şema değişince sil-kur (veri sunucudan tekrar gelir)
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "messagingapp.db")
                 .fallbackToDestructiveMigration(dropAllTables = true)

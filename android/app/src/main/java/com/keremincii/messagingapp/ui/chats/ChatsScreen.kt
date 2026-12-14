@@ -77,8 +77,7 @@ fun ChatsScreen(
                     "Henüz sohbet yok.\nSağ alttaki butona basıp birini bul.",
                     Modifier.align(Alignment.Center),
                 )
-                // LazyColumn: sadece ekranda görünen satırları çizer (RecyclerView'ın Compose hali).
-                else -> LazyColumn {
+                else -> LazyColumn { // sadece görünen satırları çizer
                     items(vm.rows, key = { it.userId }) { row ->
                         ChatRowItem(row, onClick = { onOpenChat(row.userId) })
                         HorizontalDivider(Modifier.padding(start = 80.dp))

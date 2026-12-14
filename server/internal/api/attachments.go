@@ -12,8 +12,7 @@ import (
 
 const maxAttachment = 5 << 20 // 5 MB (telefon fotoğrafı küçültüp gönderir)
 
-// POST /attachments: gövde, şifrelenmiş dosyanın ham baytlarıdır.
-// Sunucu bunun bir fotoğraf olduğunu bile bilmez; sadece saklar.
+// POST /attachments: şifreli dosyayı saklar.
 func (s *Server) uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxAttachment))
 	if err != nil {
@@ -37,8 +36,7 @@ func (s *Server) uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
 }
 
-// GET /attachments/{id}: şifreli dosyayı döndürür. Anahtarı olmayan için
-// rastgele bayttan ibarettir.
+// GET /attachments/{id}: şifreli dosyayı döndürür.
 func (s *Server) downloadAttachment(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {

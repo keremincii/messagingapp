@@ -19,16 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/**
- * Compose'da ekran = @Composable fonksiyon. Fonksiyon "ekran şöyle görünsün"
- * der; ViewModel'deki bir değer değişince Compose fonksiyonu yeniden çağırır
- * ve ekran kendiliğinden güncellenir.
- */
+// Kayıt ekranı (Compose)
 @Composable
 fun RegisterScreen(vm: RegisterViewModel, onRegistered: () -> Unit) {
-    // Kayıt bitince bir kere yönlendir. LaunchedEffect, yan etkileri (sayfa
-    // değiştirmek gibi) çizim sırasında değil, kontrollü şekilde çalıştırır.
-    LaunchedEffect(vm.registered) {
+    LaunchedEffect(vm.registered) { // kayıt bitince sohbetlere geç
         if (vm.registered) onRegistered()
     }
     Column(

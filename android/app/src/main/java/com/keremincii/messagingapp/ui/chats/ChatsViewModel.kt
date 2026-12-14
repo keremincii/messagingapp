@@ -40,9 +40,7 @@ class ChatsViewModel(
         private set
 
     init {
-        // Ekran yerel veritabanını dinler; ağdan gelen her güncelleme
-        // önce veritabanına yazıldığı için liste kendiliğinden yenilenir.
-        viewModelScope.launch {
+        viewModelScope.launch { // Room'u dinle
             repo.chats().map { list ->
                 list.map { c ->
                     ChatRow(
@@ -66,7 +64,7 @@ class ChatsViewModel(
         }
     }
 
-    /** Ekran açılınca sunucuyla eşitle; internet yoksa yerel veri kalır. */
+    // Sunucuyla eşitle
     fun refresh() {
         viewModelScope.launch { runSuspendCatching { repo.refreshChats() } }
     }

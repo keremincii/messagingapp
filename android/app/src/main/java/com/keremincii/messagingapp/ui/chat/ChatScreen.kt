@@ -186,11 +186,10 @@ private fun BubbleItem(b: Bubble, loadImage: suspend (Content.Image) -> ImageBit
     }
 }
 
-/** Şifreli fotoğrafı arka planda indirip çözer; o sırada yer tutucu gösterir. */
+// Şifreli fotoğrafı indirip çözerek göster
 @Composable
 private fun EncryptedImage(img: Content.Image, load: suspend (Content.Image) -> ImageBitmap?) {
-    // produceState: bir coroutine başlatır, sonucunu Compose durumu olarak verir.
-    val bitmap by produceState<ImageBitmap?>(null, img.id) { value = load(img) }
+    val bitmap by produceState<ImageBitmap?>(null, img.id) { value = load(img) } // arka planda yükler
     val shape = RoundedCornerShape(8.dp)
     val bm = bitmap
     if (bm != null) {

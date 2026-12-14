@@ -23,11 +23,7 @@ class SearchViewModel(private val api: Api) : ViewModel() {
 
     private var searchJob: Job? = null
 
-    // Debounce
-    /**
-     * Her harfte sunucuya istek atmamak için "debounce": yazmayı 300 ms
-     * bırakınca ara. Yeni harf gelirse önceki bekleyen arama iptal edilir.
-     */
+    // Debounce: 300 ms bekle, sonra ara
     fun onQueryChange(value: String) {
         query = value
         searchJob?.cancel()

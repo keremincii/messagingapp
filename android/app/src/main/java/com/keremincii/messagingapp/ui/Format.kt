@@ -8,7 +8,7 @@ import java.time.format.DateTimeFormatter
 private val hourFmt = DateTimeFormatter.ofPattern("HH:mm")
 private val dayFmt = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
-/** Sunucunun gönderdiği zamanı (RFC 3339) WhatsApp gibi gösterir: bugünse saat, değilse tarih. */
+// Saat/tarih biçimi (bugünse saat)
 fun formatTime(iso: String): String {
     val t = OffsetDateTime.parse(iso).atZoneSameInstant(ZoneId.systemDefault())
     return if (t.toLocalDate() == LocalDate.now()) t.format(hourFmt) else t.format(dayFmt)

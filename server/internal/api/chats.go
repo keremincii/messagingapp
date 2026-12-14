@@ -13,8 +13,7 @@ type chat struct {
 	Unread      int     `json:"unread"`
 }
 
-// GET /chats: WhatsApp ana ekranı. Mesajlaştığım herkes, son mesajla
-// birlikte, en son konuşulan en üstte.
+// GET /chats: sohbet listesi, son mesajla birlikte.
 func (s *Server) listChats(w http.ResponseWriter, r *http.Request) {
 	me := userID(r)
 

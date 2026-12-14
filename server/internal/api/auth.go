@@ -20,11 +20,7 @@ type registerResponse struct {
 	Token string `json:"token"`
 }
 
-// POST /register: isim ve açık anahtarla kayıt. Şifre yoktur; kimlik,
-// burada üretilen token'dır ve veritabanında sadece SHA-256 özeti tutulur.
-// Token yüksek entropili rastgele bir değer olduğu için bcrypt gibi yavaş
-// bir özet fonksiyonuna gerek yoktur; bcrypt, tahmin edilebilir insan
-// şifreleri içindir.
+// POST /register: isim + açık anahtarla kayıt, token döner.
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	var req registerRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&req); err != nil {

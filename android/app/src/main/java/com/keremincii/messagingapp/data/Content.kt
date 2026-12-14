@@ -3,13 +3,7 @@ package com.keremincii.messagingapp.data
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/**
- * Bir mesajın şifrelenmeden önceki içeriği: düz yazı ya da fotoğraf.
- *
- * Fotoğrafın kendisi mesajın içinde değildir; sunucuya ayrı ve şifreli
- * yüklenir. Mesajın içinde sadece "hangi dosya" ve "onu açan anahtar" vardır.
- * Mesaj HPKE ile şifrelendiği için anahtarı sadece iki taraf görür.
- */
+// Mesaj içeriği: yazı ya da fotoğraf
 sealed interface Content {
     data class Text(val text: String) : Content
 
@@ -20,10 +14,7 @@ sealed interface Content {
     ) : Content
 
     companion object {
-        // Yazı mesajları olduğu gibi gönderilir (eski mesajlar ve demo bot
-        // da böyle). Fotoğraf mesajları klavyeyle yazılamayan bu karakterle
-        // başlar, böylece ikisi karışmaz.
-        private const val IMAGE_MARK = '\u0001'
+        private const val IMAGE_MARK = '\u0001' // fotoğraf mesajının işareti
         private val json = Json { ignoreUnknownKeys = true }
 
         fun encode(c: Content): String = when (c) {

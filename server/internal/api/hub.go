@@ -9,8 +9,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 )
 
-// hub, şu an çevrimiçi olan kullanıcıların WebSocket bağlantılarını tutar.
-// Bir kullanıcının birden fazla bağlantısı olabilir (ör. iki emülatör).
+// hub, çevrimiçi kullanıcıların WebSocket bağlantılarını tutar.
 type hub struct {
 	mu    sync.Mutex
 	conns map[int64]map[*websocket.Conn]struct{}
@@ -20,8 +19,7 @@ func newHub() *hub {
 	return &hub{conns: make(map[int64]map[*websocket.Conn]struct{})}
 }
 
-// add bağlantıyı kaydeder. Kullanıcının ilk bağlantısıysa true döner
-// (yani kullanıcı az önce çevrimiçi oldu).
+// add bağlantıyı kaydeder; ilk bağlantıysa true döner.
 func (h *hub) add(userID int64, c *websocket.Conn) (cameOnline bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -33,8 +31,7 @@ func (h *hub) add(userID int64, c *websocket.Conn) (cameOnline bool) {
 	return cameOnline
 }
 
-// remove bağlantıyı siler. Kullanıcının son bağlantısıysa true döner
-// (yani kullanıcı az önce çevrimdışı oldu).
+// remove bağlantıyı siler; son bağlantıysa true döner.
 func (h *hub) remove(userID int64, c *websocket.Conn) (wentOffline bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -52,9 +49,7 @@ func (h *hub) isOnline(userID int64) bool {
 	return len(h.conns[userID]) > 0
 }
 
-// send, olayı tek bir kullanıcının açık olan bütün bağlantılarına yollar.
-// Kullanıcı çevrimdışıysa hiçbir şey yapmaz; mesaj zaten veritabanında,
-// telefon bağlanınca GET /messages ile çeker.
+// send, olayı kullanıcının açık bağlantılarına yollar.
 func (h *hub) send(userID int64, v any) {
 	h.mu.Lock()
 	targets := make([]*websocket.Conn, 0, len(h.conns[userID]))
@@ -85,8 +80,7 @@ func (h *hub) broadcast(except int64, v any) {
 func write(targets []*websocket.Conn, v any) {
 	for _, c := range targets {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		// Hata bilerek yok sayılır: bağlantı kopmuşsa o bağlantının okuma
-		// döngüsü bunu zaten fark edip bağlantıyı temizler.
+		// hata önemsiz: kopan bağlantıyı okuma döngüsü temizler
 		_ = wsjson.Write(ctx, c, v)
 		cancel()
 	}
@@ -107,8 +101,7 @@ func (h *hub) closeAll() {
 	}
 }
 
-// event, sunucudan telefona giden her şeyin zarfı.
-// Type'a göre ilgili alanlar dolu olur, diğerleri JSON'a hiç yazılmaz.
+// event, sunucudan telefona giden olay.
 type event struct {
 	Type string `json:"type"` // "message" | "read" | "presence"
 

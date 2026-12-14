@@ -13,10 +13,7 @@ import com.keremincii.messagingapp.data.Session
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
-/**
- * Ekranın durumunu tutar ve iş mantığını yapar. Ekran döndürülse bile
- * ViewModel yaşamaya devam eder, yazılan isim kaybolmaz.
- */
+// Kayıt ekranının durumu ve iş mantığı
 class RegisterViewModel(
     private val api: Api,
     private val crypto: Crypto,
@@ -31,13 +28,7 @@ class RegisterViewModel(
     var error by mutableStateOf<String?>(null)
         private set
 
-    /**
-     * Kayıt bitti mi? ViewModel ekrana "şimdi şu sayfaya git" diye komut
-     * vermez (callback tutmak bellek sızıntısına yol açabilir); sadece durumu
-     * söyler, ekran bu duruma bakıp yönlendirir (Android mimari kılavuzu:
-     * olaylar durum olarak modellenir).
-     */
-    var registered by mutableStateOf(false)
+    var registered by mutableStateOf(false) // true olunca ekran yönlendirir
         private set
 
     fun onNameChange(value: String) {

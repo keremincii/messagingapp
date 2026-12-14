@@ -13,8 +13,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Uygulamanın renkleri tek yerde. Ekranlar sabit renk yazmak yerine buradan okur;
-// böylece açık/koyu tema değişince her ekran kendiliğinden uyum sağlar.
+// Uygulama renkleri (açık/koyu tema)
 
 val Green = Color(0xFF25D366)       // gönder butonu, okunmamış rozeti
 val TickBlue = Color(0xFF53BDEB)    // okundu tiki
@@ -47,7 +46,7 @@ private val DarkColors = darkColorScheme(
     onSurfaceVariant = Color(0xFF8696A0),
 )
 
-/** Sohbet ekranına özel renkler (Material'da karşılığı olmayanlar). */
+// Sohbet ekranı renkleri
 @Immutable
 data class ChatPalette(
     val background: Color,
@@ -82,9 +81,7 @@ private val DarkPalette = ChatPalette(
     onTopBar = Color(0xFFE9EDEF),
 )
 
-// CompositionLocal: ağacın altındaki her Composable'ın parametre almadan
-// erişebildiği değer. MaterialTheme.colorScheme de aynı yöntemle çalışır.
-val LocalChatPalette = staticCompositionLocalOf { LightPalette }
+val LocalChatPalette = staticCompositionLocalOf { LightPalette } // tema renklerini alt ekranlara taşır
 
 @Composable
 fun MessagingAppTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {

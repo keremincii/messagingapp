@@ -53,9 +53,7 @@ class ChatViewModel(
     var error by mutableStateOf<String?>(null)
         private set
 
-    // Her mesajı bir kez çöz, sonra hatırla (liste her güncellendiğinde
-    // bütün mesajları baştan çözmeyelim).
-    private val decrypted = HashMap<Long, Content>()
+    private val decrypted = HashMap<Long, Content>() // çözülmüş mesajlar önbelleği
     // Çözülmüş fotoğraflar: kaydırınca tekrar tekrar indirip çözmeyelim.
     private val images = HashMap<Long, ImageBitmap>()
     private var lastReadSent = 0L
@@ -83,8 +81,7 @@ class ChatViewModel(
                 markRead()
             }
         }
-        // Bağlantı her (yeniden) kurulduğunda: kişinin güncel bilgisi + kaçırılan mesajlar.
-        viewModelScope.launch {
+        viewModelScope.launch { // bağlanınca güncelle
             realtime.connected.collect { connected ->
                 if (connected) runSuspendCatching {
                     repo.refreshUser(otherId)
@@ -101,23 +98,14 @@ class ChatViewModel(
         input = value
     }
 
-    /**
-     * Mesaj iki kere şifrelenir: alıcının public key'iyle (o okusun) ve
-     * benim public key'imle (geçmişte ben de okuyabileyim). Sunucu ikisini
-     * de açamaz.
-     */
+    // Mesaj gönder: alıcı ve kendim için iki kez şifrele
     fun send() {
         val text = input.trim()
         if (text.isEmpty()) return
         sendContent { Content.Text(text) }.invokeOnCompletion { if (error == null) input = "" }
     }
 
-    // Fotoğraf gönderme
-    /**
-     * Fotoğraf gönderimi:
-     * 1) küçült, 2) rastgele anahtarla AES-GCM ile şifrele, 3) sunucuya yükle,
-     * 4) "dosya no + anahtar" bilgisini normal mesaj gibi HPKE ile şifreleyip gönder.
-     */
+    // Fotoğraf gönderme: küçült, AES ile şifrele, yükle, anahtarı mesajla gönder
     fun sendPhoto(uri: Uri) {
         sendContent {
             withContext(Dispatchers.Default) {
@@ -152,7 +140,7 @@ class ChatViewModel(
         }
     }
 
-    /** Fotoğrafı (gerekirse indirip) çözer ve ekrana çizilebilir hale getirir. */
+    // Fotoğrafı çözüp göster
     suspend fun loadImage(img: Content.Image): ImageBitmap? {
         images[img.id]?.let { return it }
         return runSuspendCatching {

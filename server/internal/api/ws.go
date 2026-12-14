@@ -12,8 +12,7 @@ import (
 
 const pingInterval = 30 * time.Second
 
-// GET /ws: telefonun açık tuttuğu anlık bağlantı.
-// requireAuth'tan geçtiği için kimin bağlandığını biliyoruz.
+// GET /ws: anlık bağlantı.
 func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	me := userID(r)
 
@@ -31,8 +30,7 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
-	// Okuma döngüsü ayrı goroutine'de: telefondan gelen olayları işler.
-	// Bağlantı koparsa Read hata verir, cancel() ile ping döngüsü de biter.
+	// telefondan gelen olayları oku
 	go func() {
 		defer cancel()
 		for {
@@ -62,8 +60,7 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// disconnected, bağlantı kapanınca çalışır. Kullanıcının son bağlantısıysa
-// son görülme zamanını kaydeder ve herkese "çevrimdışı oldu" der.
+// disconnected, son bağlantı kapanınca son görülmeyi kaydeder.
 func (s *Server) disconnected(me int64, c *websocket.Conn) {
 	if !s.hub.remove(me, c) {
 		return
@@ -90,8 +87,7 @@ func (s *Server) handleClientEvent(ctx context.Context, me int64, in clientEvent
 	}
 }
 
-// markRead: "with" kullanıcısının bana gönderdiği, upTo'ya kadarki
-// mesajları okundu yapar ve gönderene haber verir (mavi tik).
+// markRead, mesajları okundu yapar ve gönderene haber verir (mavi tik).
 func (s *Server) markRead(ctx context.Context, me, with, upTo int64) {
 	tag, err := s.db.Exec(ctx,
 		`UPDATE messages SET read_at = now()

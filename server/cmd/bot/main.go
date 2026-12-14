@@ -1,13 +1,4 @@
-// bot: Tek emülatörle demo yapabilmek için karşı tarafta konuşan istemci.
-//
-// Gerçek bir telefon gibi davranır: kendi Tink anahtarını üretir, kayıt olur,
-// WebSocket'e bağlanır; gelen mesajı çözer, okundu bilgisi gönderir ve
-// şifreli bir cevap yollar. Sunucu yine hiçbir mesajı okuyamaz.
-//
-// Kimliğini (id, token, anahtar) bir dosyada saklar: tekrar çalıştırınca
-// aynı kullanıcı olarak devam eder. Bağlantı koparsa yeniden bağlanır.
-//
-//	go run ./cmd/bot -name "Demo Bot"
+// bot: tek emülatörle demo için mesajları çözüp şifreli cevap veren istemci.
 package main
 
 import (
@@ -50,8 +41,7 @@ type event struct {
 	Message *message `json:"message"`
 }
 
-// state, botun diskte sakladığı kimliği. Sadece demo aracı olduğu için
-// özel anahtar düz yazılır; gerçek uygulamada anahtar Keystore'da durur.
+// state, botun diskte sakladığı kimliği (sadece demo için).
 type state struct {
 	ID     int64  `json:"id"`
 	Token  string `json:"token"`
@@ -235,9 +225,7 @@ type photoRef struct {
 	Key []byte `json:"key"`
 }
 
-// describePhoto, mesaj bir fotoğrafsa onu indirip AES-GCM ile çözer ve
-// boyutunu döndürür. Böylece uçtan uca şifrelemenin fotoğrafta da
-// çalıştığı gösterilir.
+// describePhoto, şifreli fotoğrafı indirip çözer ve boyutunu döndürür.
 func (b *bot) describePhoto(text []byte) (string, bool, error) {
 	if len(text) == 0 || text[0] != 0x01 {
 		return "", false, nil

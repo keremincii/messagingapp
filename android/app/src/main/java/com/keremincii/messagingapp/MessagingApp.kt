@@ -17,11 +17,7 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
-// Bağımlılıklar burada kurulur
-/**
- * Uygulama açılınca bir kere oluşur. Bağımlılıkları (Api, Crypto, Session)
- * burada kurup ekranlara veriyoruz: elle dependency injection.
- */
+// Bağımlılıklar burada kurulur (uygulama açılınca ilk çalışan sınıf)
 class MessagingApp : Application() {
 
     lateinit var session: Session private set
@@ -34,16 +30,13 @@ class MessagingApp : Application() {
 
     val json = Json { ignoreUnknownKeys = true }
 
-    // Uygulama yaşadığı sürece yaşayan arka plan işleri (WebSocket olaylarını
-    // veritabanına yazmak gibi). Bir ekran kapansa da durmaz.
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO) // arka plan işleri, ekran kapansa da sürer
 
     override fun onCreate() {
         super.onCreate()
         session = Session(this) // giriş token'ı burada saklanır
         crypto = Crypto(this) // ilk açılışta şifreleme anahtarı (keystore)
 
-        // Her isteğe token'ı ekleyen interceptor.
         http = OkHttpClient.Builder()
             .addInterceptor { chain -> // her isteğe token ekler
                 val token = session.token
@@ -72,7 +65,6 @@ class MessagingApp : Application() {
         )
         photos = Photos(contentResolver) // fotoğraf küçültme + şifreleme
 
-        // Kayıtlıysa anlık bağlantıyı başlat (yeni kullanıcıda kayıttan sonra başlar).
-        if (session.isRegistered) realtime.start()
+        if (session.isRegistered) realtime.start() // kayıtlıysa anlık bağlantıyı aç
     }
 }

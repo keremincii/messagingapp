@@ -29,9 +29,7 @@ type message struct {
 
 const maxBody = 64 << 10 // 64 KB
 
-// Mesaj kaydet + anında ilet
-
-// POST /messages: şifreli mesajı kaydeder.
+// POST /messages: Mesaj kaydet + anında ilet (şifreli).
 func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	me := userID(r)
 
@@ -71,8 +69,7 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	go s.hub.send(req.ReceiverID, event{Type: "message", Message: &forReceiver})
 }
 
-// GET /messages?with={id}&after={id}: iki kişi arasındaki sohbet, eskiden yeniye.
-// after verilirse sadece o id'den sonraki mesajlar gelir.
+// GET /messages?with={id}&after={id}: iki kişi arasındaki mesajlar.
 func (s *Server) listMessages(w http.ResponseWriter, r *http.Request) {
 	me := userID(r)
 

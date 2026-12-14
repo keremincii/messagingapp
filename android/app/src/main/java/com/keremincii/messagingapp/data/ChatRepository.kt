@@ -15,19 +15,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.time.OffsetDateTime
 
-// Çevrimdışı çalışma
-/**
- * Verinin tek kaynağı (single source of truth): Room veritabanı.
- *
- * - Ekranlar SADECE veritabanını dinler (Flow).
- * - Ağdan (REST veya WebSocket) gelen her şey önce veritabanına yazılır,
- *   ekran da veritabanı değiştiği için kendiliğinden güncellenir.
- *
- * Böylece internet yokken de son bilinen veri gösterilir (offline-first).
- *
- * Bütün fonksiyonlar "main-safe": ana iş parçacığından çağrılabilir, dosya
- * ve ağ işlemleri kendi içinde arka plana geçer.
- */
+// Çevrimdışı çalışma: her şey önce Room'a yazılır, ekranlar Room'u okur
 class ChatRepository(
     private val api: Api,
     private val dao: ChatDao,
@@ -36,17 +24,14 @@ class ChatRepository(
     scope: CoroutineScope,
     private val attachmentDir: File,
 ) {
-    /** Şu an ekranda açık olan sohbet; o kişiden gelen mesaj okunmamış sayılmaz. */
-    @Volatile var openPeer: Long? = null
+    @Volatile var openPeer: Long? = null // şu an açık sohbet
 
     init {
         scope.launch { realtime.events.collect { runSuspendCatching { onEvent(it) } } }
         // Bağlantı her kurulduğunda sohbet listesini sunucuyla eşitle.
         scope.launch {
             realtime.connected.collect { connected ->
-                // Bağlantı yokken kimin çevrimiçi olduğunu bilemeyiz: eski
-                // "çevrimiçi" bilgisini gösterme.
-                if (connected) runSuspendCatching { refreshChats() } else dao.setAllOffline()
+                if (connected) runSuspendCatching { refreshChats() } else dao.setAllOffline() // bağlantı yoksa herkes çevrimdışı
             }
         }
     }
@@ -68,12 +53,7 @@ class ChatRepository(
         dao.upsertUsers(listOf(api.user(peerId).toEntity()))
     }
 
-    // Sohbet açılınca eşitleme
-    /**
-     * Sohbetin bütün geçmişini sunucudan çekip yerele yazar. Zaten olan
-     * mesajlar tekrar eklenmez (@Upsert: varsa güncelle, yoksa ekle).
-     * Sunucu tek seferde en fazla 100 mesaj verdiği için sayfa sayfa ilerler.
-     */
+    // Sohbet açılınca eşitleme: geçmişi 100'erli çekip Room'a yaz
     suspend fun syncMessages(peerId: Long) {
         var after = 0L
         do {
@@ -96,10 +76,7 @@ class ChatRepository(
         return id
     }
 
-    /**
-     * Şifreli fotoğrafı getirir: önce telefondaki kopyaya bakar, yoksa indirip
-     * saklar. Diskte de şifreli durur; sadece ekrana çizilirken çözülür.
-     */
+    // Şifreli fotoğrafı getir (önce telefondaki kopya)
     suspend fun attachment(id: Long): ByteArray = withContext(Dispatchers.IO) {
         val file = File(attachmentDir, id.toString())
         if (file.exists()) return@withContext file.readBytes()
@@ -108,7 +85,7 @@ class ChatRepository(
         data
     }
 
-    /** Karşı tarafa "okudum" de ve yereldeki okunmamış sayısını sıfırla. */
+    // Okundu bilgisi (mavi tik)
     suspend fun markRead(peerId: Long, upTo: Long) {
         realtime.sendRead(peerId, upTo)
         dao.clearUnread(peerId)

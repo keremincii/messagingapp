@@ -39,8 +39,7 @@ class MainActivity : ComponentActivity() {
                 // Kayıtlıysa doğrudan sohbetlere, değilse kayıt ekranına.
                 val start = if (app.session.isRegistered) "chats" else "register"
 
-                // Ekranlar arası geçiş
-                // Ekranlar arası geçiş haritası. Her composable(...) bir "route".
+                // Ekranlar arası geçiş (Navigation)
                 NavHost(nav, startDestination = start) {
                     composable("register") {
                         Box(Modifier.safeDrawingPadding()) {
@@ -64,7 +63,7 @@ class MainActivity : ComponentActivity() {
                         SearchScreen(
                             vm = vm { SearchViewModel(app.api) },
                             onBack = { nav.popBackStack() },
-                            // Kişi seçilince arama ekranını yığından çıkar: geri tuşu sohbet listesine dönsün.
+                            // Geri tuşu sohbet listesine dönsün
                             onPick = { id -> nav.navigate("chat/$id") { popUpTo("chats") } },
                         )
                     }
@@ -86,7 +85,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** ViewModel'i parametreleriyle oluşturan kısayol (elle dependency injection). */
+// ViewModel oluşturma kısayolu
 @Composable
 private inline fun <reified VM : ViewModel> vm(crossinline create: () -> VM): VM =
     viewModel(factory = viewModelFactory { initializer { create() } })
