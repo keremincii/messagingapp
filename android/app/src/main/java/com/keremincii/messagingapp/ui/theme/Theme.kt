@@ -1,4 +1,4 @@
-package com.keremincii.mesajlas.ui.theme
+package com.keremincii.messagingapp.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -87,7 +87,7 @@ private val DarkPalette = ChatPalette(
 val LocalChatPalette = staticCompositionLocalOf { LightPalette }
 
 @Composable
-fun MesajlasTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun MessagingAppTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalChatPalette provides if (dark) DarkPalette else LightPalette) {
         MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, content = content)
     }

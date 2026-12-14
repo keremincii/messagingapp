@@ -4,15 +4,15 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
-        android:name=".MesajlasApp"
+        android:name=".MessagingApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:label="Mesajlaş"
+        android:label="MessagingApp"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Mesajlas">
+        android:theme="@style/Theme.MessagingApp">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -1,4 +1,4 @@
-// Package api, Mesajlaş sunucusunun HTTP uçlarını ve WebSocket hub'ını içerir.
+// Package api, MessagingApp sunucusunun HTTP uçlarını ve WebSocket hub'ını içerir.
 //
 // Sunucu mesaj içeriklerini göremez: telefonlar mesajları uçtan uca şifreler,
 // burada sadece şifreli baytlar saklanır ve iletilir.

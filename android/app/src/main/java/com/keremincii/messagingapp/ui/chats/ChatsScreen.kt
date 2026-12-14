@@ -1,4 +1,4 @@
-package com.keremincii.mesajlas.ui.chats
+package com.keremincii.messagingapp.ui.chats
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,10 +36,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.keremincii.mesajlas.ui.formatTime
-import com.keremincii.mesajlas.ui.theme.Green
-import com.keremincii.mesajlas.ui.theme.TickBlue
-import com.keremincii.mesajlas.ui.theme.appBarColors
+import com.keremincii.messagingapp.ui.formatTime
+import com.keremincii.messagingapp.ui.theme.Green
+import com.keremincii.messagingapp.ui.theme.TickBlue
+import com.keremincii.messagingapp.ui.theme.appBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,7 +56,7 @@ fun ChatsScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Mesajlaş", fontWeight = FontWeight.SemiBold)
+                        Text("MessagingApp", fontWeight = FontWeight.SemiBold)
                         // Bağlantı yokken yerel kopya gösteriliyor, kullanıcı bilsin.
                         if (vm.offline) Text("Bağlanıyor…", style = MaterialTheme.typography.bodySmall)
                     }

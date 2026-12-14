@@ -1,4 +1,4 @@
-package com.keremincii.mesajlas.data
+package com.keremincii.messagingapp.data
 
 import android.content.Context
 import androidx.core.content.edit

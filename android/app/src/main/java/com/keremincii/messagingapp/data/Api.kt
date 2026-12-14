@@ -1,4 +1,4 @@
-package com.keremincii.mesajlas.data
+package com.keremincii.messagingapp.data
 
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName

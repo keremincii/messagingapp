@@ -1,4 +1,4 @@
-# Mesajlaş
+# MessagingApp
 
 Uçtan uca şifreli, anlık mesajlaşma uygulaması. Android istemcisi Kotlin + Jetpack Compose ile, sunucusu Go ile yazılmıştır.
 
@@ -53,7 +53,7 @@ Kullanıcı uygulamayı açar, kendine bir isim verir ve hemen mesajlaşmaya ba�
 ## Proje Yapısı
 
 ```
-mobilproje/
+messagingapp/
 ├── docker-compose.yml          # PostgreSQL
 ├── server/                     # Go sunucusu
 │   ├── cmd/api/                # sunucunun giriş noktası
@@ -61,7 +61,7 @@ mobilproje/
 │   ├── internal/api/           # handler'lar, middleware, WebSocket hub'ı, testler
 │   └── migrations/             # veritabanı şeması
 └── android/                    # Android uygulaması
-    └── app/src/main/java/com/keremincii/mesajlas/
+    └── app/src/main/java/com/keremincii/messagingapp/
         ├── data/               # Api, Crypto, Realtime, Session
         └── ui/                 # register, chats, search, chat ekranları
 ```

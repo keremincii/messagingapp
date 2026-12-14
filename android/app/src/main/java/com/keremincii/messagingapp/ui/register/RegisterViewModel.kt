@@ -1,15 +1,15 @@
-package com.keremincii.mesajlas.ui.register
+package com.keremincii.messagingapp.ui.register
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.keremincii.mesajlas.data.Api
-import com.keremincii.mesajlas.data.Crypto
-import com.keremincii.mesajlas.data.Realtime
-import com.keremincii.mesajlas.data.RegisterRequest
-import com.keremincii.mesajlas.data.Session
+import com.keremincii.messagingapp.data.Api
+import com.keremincii.messagingapp.data.Crypto
+import com.keremincii.messagingapp.data.Realtime
+import com.keremincii.messagingapp.data.RegisterRequest
+import com.keremincii.messagingapp.data.Session
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 

@@ -1,13 +1,13 @@
-package com.keremincii.mesajlas
+package com.keremincii.messagingapp
 
 import android.app.Application
-import com.keremincii.mesajlas.data.Api
-import com.keremincii.mesajlas.data.ChatRepository
-import com.keremincii.mesajlas.data.Crypto
-import com.keremincii.mesajlas.data.Photos
-import com.keremincii.mesajlas.data.Realtime
-import com.keremincii.mesajlas.data.Session
-import com.keremincii.mesajlas.data.local.AppDatabase
+import com.keremincii.messagingapp.data.Api
+import com.keremincii.messagingapp.data.ChatRepository
+import com.keremincii.messagingapp.data.Crypto
+import com.keremincii.messagingapp.data.Photos
+import com.keremincii.messagingapp.data.Realtime
+import com.keremincii.messagingapp.data.Session
+import com.keremincii.messagingapp.data.local.AppDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,7 +22,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
  * Uygulama açılınca bir kere oluşur. Bağımlılıkları (Api, Crypto, Session)
  * burada kurup ekranlara veriyoruz: elle dependency injection.
  */
-class MesajlasApp : Application() {
+class MessagingApp : Application() {
 
     lateinit var session: Session private set
     lateinit var crypto: Crypto private set

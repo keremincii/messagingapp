@@ -1,4 +1,4 @@
-package com.keremincii.mesajlas.data
+package com.keremincii.messagingapp.data
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -74,7 +74,7 @@ class Realtime(
         loop = scope.launch {
             while (isActive) {
                 val closed = CompletableDeferred<Unit>()
-                // Token'ı OkHttp interceptor'ı ekler (MesajlasApp).
+                // Token'ı OkHttp interceptor'ı ekler (MessagingApp).
                 socket = http.newWebSocket(Request.Builder().url(url).build(), Listener(closed))
                 closed.await()
                 socket = null

@@ -1,4 +1,4 @@
-module github.com/keremincii/mobilproje/server
+module github.com/keremincii/messagingapp/server
 
 go 1.27.3
 

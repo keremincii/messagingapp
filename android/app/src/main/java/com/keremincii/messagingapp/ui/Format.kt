@@ -1,4 +1,4 @@
-package com.keremincii.mesajlas.ui
+package com.keremincii.messagingapp.ui
 
 import java.time.LocalDate
 import java.time.OffsetDateTime

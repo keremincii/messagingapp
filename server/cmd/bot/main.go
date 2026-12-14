@@ -37,7 +37,7 @@ import (
 )
 
 // Android'deki Crypto.CONTEXT ile aynı olmalı.
-var contextInfo = []byte("mesajlas-v1")
+var contextInfo = []byte("messagingapp-v1")
 
 type message struct {
 	ID       int64  `json:"id"`

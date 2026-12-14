@@ -1,15 +1,15 @@
-package com.keremincii.mesajlas.ui.chats
+package com.keremincii.messagingapp.ui.chats
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.keremincii.mesajlas.data.ChatRepository
-import com.keremincii.mesajlas.data.Content
-import com.keremincii.mesajlas.data.Crypto
-import com.keremincii.mesajlas.data.Realtime
-import com.keremincii.mesajlas.data.runSuspendCatching
+import com.keremincii.messagingapp.data.ChatRepository
+import com.keremincii.messagingapp.data.Content
+import com.keremincii.messagingapp.data.Crypto
+import com.keremincii.messagingapp.data.Realtime
+import com.keremincii.messagingapp.data.runSuspendCatching
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 

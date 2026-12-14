@@ -1,4 +1,4 @@
-package com.keremincii.mesajlas.data
+package com.keremincii.messagingapp.data
 
 import android.content.Context
 import com.google.crypto.tink.HybridDecrypt
@@ -24,7 +24,7 @@ class Crypto(context: Context) {
         AndroidKeysetManager.Builder()
             .withSharedPref(context, "e2e_keyset", "crypto_prefs")
             .withKeyTemplate(KeyTemplates.get("DHKEM_X25519_HKDF_SHA256_HKDF_SHA256_AES_256_GCM"))
-            .withMasterKeyUri("android-keystore://mesajlas_master_key")
+            .withMasterKeyUri("android-keystore://messagingapp_master_key")
             .build()
             .keysetHandle
     }
@@ -50,6 +50,6 @@ class Crypto(context: Context) {
     private companion object {
         // Şifreli verinin hangi amaçla üretildiğini bağlar; başka bir
         // bağlamda üretilmiş şifreli veri burada açılmaz.
-        val CONTEXT = "mesajlas-v1".encodeToByteArray()
+        val CONTEXT = "messagingapp-v1".encodeToByteArray()
     }
 }

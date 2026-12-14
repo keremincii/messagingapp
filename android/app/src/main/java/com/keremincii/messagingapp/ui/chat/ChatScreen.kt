@@ -1,4 +1,4 @@
-package com.keremincii.mesajlas.ui.chat
+package com.keremincii.messagingapp.ui.chat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -43,9 +43,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.keremincii.mesajlas.ui.chats.Avatar
-import com.keremincii.mesajlas.data.Content
-import com.keremincii.mesajlas.ui.formatLastSeen
+import com.keremincii.messagingapp.ui.chats.Avatar
+import com.keremincii.messagingapp.data.Content
+import com.keremincii.messagingapp.ui.formatLastSeen
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,11 +59,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import com.keremincii.mesajlas.ui.formatTime
-import com.keremincii.mesajlas.ui.theme.Green
-import com.keremincii.mesajlas.ui.theme.LocalChatPalette
-import com.keremincii.mesajlas.ui.theme.TickBlue
-import com.keremincii.mesajlas.ui.theme.appBarColors
+import com.keremincii.messagingapp.ui.formatTime
+import com.keremincii.messagingapp.ui.theme.Green
+import com.keremincii.messagingapp.ui.theme.LocalChatPalette
+import com.keremincii.messagingapp.ui.theme.TickBlue
+import com.keremincii.messagingapp.ui.theme.appBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

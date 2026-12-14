@@ -1,4 +1,4 @@
-package com.keremincii.mesajlas.data.local
+package com.keremincii.messagingapp.data.local
 
 import android.content.Context
 import androidx.room.Dao
@@ -130,7 +130,7 @@ abstract class AppDatabase : RoomDatabase() {
         // Yerel veritabanı sunucunun bir önbelleği: şema değişince silip
         // yeniden kurmak güvenli, her şey sunucudan tekrar çekilir.
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "mesajlas.db")
+            Room.databaseBuilder(context, AppDatabase::class.java, "messagingapp.db")
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }

@@ -2,5 +2,5 @@
 <resources>
     <!-- Sadece uygulama açılırken (Compose çizmeden önce) görünen pencere teması.
          Asıl renkler ui/theme/Theme.kt içinde. -->
-    <style name="Theme.Mesajlas" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.MessagingApp" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>

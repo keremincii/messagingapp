@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Mesajlas"
+rootProject.name = "MessagingApp"
 include(":app")

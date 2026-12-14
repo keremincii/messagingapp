@@ -1,4 +1,4 @@
-// Command api, Mesajlaş'ın HTTP + WebSocket sunucusudur.
+// Command api, MessagingApp'in HTTP + WebSocket sunucusudur.
 //
 // Ayarlar ortam değişkenlerinden okunur:
 //
@@ -18,7 +18,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/keremincii/mobilproje/server/internal/api"
+	"github.com/keremincii/messagingapp/server/internal/api"
 )
 
 func main() {

@@ -1,10 +1,10 @@
-package com.keremincii.mesajlas.data
+package com.keremincii.messagingapp.data
 
-import com.keremincii.mesajlas.data.local.ChatDao
-import com.keremincii.mesajlas.data.local.ChatEntity
-import com.keremincii.mesajlas.data.local.ChatWithLast
-import com.keremincii.mesajlas.data.local.MessageEntity
-import com.keremincii.mesajlas.data.local.UserEntity
+import com.keremincii.messagingapp.data.local.ChatDao
+import com.keremincii.messagingapp.data.local.ChatEntity
+import com.keremincii.messagingapp.data.local.ChatWithLast
+import com.keremincii.messagingapp.data.local.MessageEntity
+import com.keremincii.messagingapp.data.local.UserEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

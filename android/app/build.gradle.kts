@@ -6,13 +6,13 @@ plugins {
 }
 
 android {
-    namespace = "com.keremincii.mesajlas"
+    namespace = "com.keremincii.messagingapp"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.keremincii.mesajlas"
+        applicationId = "com.keremincii.messagingapp"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

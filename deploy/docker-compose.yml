@@ -46,7 +46,7 @@ services:
   bot:
     build: ../server
     restart: unless-stopped
-    command: ["bot", "-name", "Mesajlas Bot", "-url", "http://api:8080", "-state", "/data/bot-state.json"]
+    command: ["bot", "-name", "MessagingApp Bot", "-url", "http://api:8080", "-state", "/data/bot-state.json"]
     volumes:
       - botdata:/data
     depends_on:

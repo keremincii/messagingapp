@@ -1,4 +1,4 @@
-package com.keremincii.mesajlas
+package com.keremincii.messagingapp
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,24 +17,24 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.keremincii.mesajlas.ui.chat.ChatScreen
-import com.keremincii.mesajlas.ui.chat.ChatViewModel
-import com.keremincii.mesajlas.ui.chats.ChatsScreen
-import com.keremincii.mesajlas.ui.chats.ChatsViewModel
-import com.keremincii.mesajlas.ui.register.RegisterScreen
-import com.keremincii.mesajlas.ui.register.RegisterViewModel
-import com.keremincii.mesajlas.ui.search.SearchScreen
-import com.keremincii.mesajlas.ui.search.SearchViewModel
-import com.keremincii.mesajlas.ui.theme.MesajlasTheme
+import com.keremincii.messagingapp.ui.chat.ChatScreen
+import com.keremincii.messagingapp.ui.chat.ChatViewModel
+import com.keremincii.messagingapp.ui.chats.ChatsScreen
+import com.keremincii.messagingapp.ui.chats.ChatsViewModel
+import com.keremincii.messagingapp.ui.register.RegisterScreen
+import com.keremincii.messagingapp.ui.register.RegisterViewModel
+import com.keremincii.messagingapp.ui.search.SearchScreen
+import com.keremincii.messagingapp.ui.search.SearchViewModel
+import com.keremincii.messagingapp.ui.theme.MessagingAppTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val app = application as MesajlasApp
+        val app = application as MessagingApp
 
         setContent {
-            MesajlasTheme {
+            MessagingAppTheme {
                 val nav = rememberNavController()
                 // Kayıtlıysa doğrudan sohbetlere, değilse kayıt ekranına.
                 val start = if (app.session.isRegistered) "chats" else "register"

@@ -1,13 +1,13 @@
-package com.keremincii.mesajlas.ui.search
+package com.keremincii.messagingapp.ui.search
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.keremincii.mesajlas.data.Api
-import com.keremincii.mesajlas.data.User
-import com.keremincii.mesajlas.data.runSuspendCatching
+import com.keremincii.messagingapp.data.Api
+import com.keremincii.messagingapp.data.User
+import com.keremincii.messagingapp.data.runSuspendCatching
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

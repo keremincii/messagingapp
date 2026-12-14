@@ -1,4 +1,4 @@
-package com.keremincii.mesajlas.ui.register
+package com.keremincii.messagingapp.ui.register
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,7 +36,7 @@ fun RegisterScreen(vm: RegisterViewModel, onRegistered: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Mesajlaş", style = MaterialTheme.typography.headlineLarge)
+        Text("MessagingApp", style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(8.dp))
         Text("Başlamak için bir isim seç", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(32.dp))
