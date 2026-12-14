@@ -45,9 +45,9 @@ class RegisterViewModel(
         error = null
     }
 
-    // ══ SUNUM 03: Kayıt: şifre yok ══
-    //    İsim + açık anahtar gönderilir, sunucu bir token verir, token telefonda saklanır (Session).
-    //    registered = true olunca ekran sohbetlere geçer (ViewModel ekrana komut vermez, durum değiştirir).
+    // Kayıt: şifre yok
+    // İsim + açık anahtar gönderilir, sunucu bir token verir, token telefonda saklanır (Session).
+    // registered = true olunca ekran sohbetlere geçer (ViewModel ekrana komut vermez, durum değiştirir).
     fun register() {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) {

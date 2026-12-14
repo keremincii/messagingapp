@@ -17,9 +17,9 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
-// ══ SUNUM 01: Bağımlılıklar burada kurulur ══
-//    Api, Crypto, Room, WebSocket BİR KEZ oluşturulur, ekranlara verilir (elle dependency injection).
-//    Interceptor: her isteğe 'Authorization: Bearer <token>' otomatik eklenir.
+// Bağımlılıklar burada kurulur
+// Api, Crypto, Room, WebSocket BİR KEZ oluşturulur, ekranlara verilir (elle dependency injection).
+// Interceptor: her isteğe 'Authorization: Bearer <token>' otomatik eklenir.
 /**
  * Uygulama açılınca bir kere oluşur. Bağımlılıkları (Api, Crypto, Session)
  * burada kurup ekranlara veriyoruz: elle dependency injection.

@@ -29,9 +29,9 @@ type message struct {
 
 const maxBody = 64 << 10 // 64 KB
 
-// ══ SUNUM 18: Mesaj kaydet + anında ilet ══
-//    Önce veritabanına (şifreli) yazılır. Alıcı bağlıysa hub üzerinden WebSocket ile hemen gider.
-//    hub: çevrimiçi kullanıcıların bağlantıları; birçok goroutine eriştiği için mutex ile korunur.
+// Mesaj kaydet + anında ilet
+// Önce veritabanına (şifreli) yazılır. Alıcı bağlıysa hub üzerinden WebSocket ile hemen gider.
+// hub: çevrimiçi kullanıcıların bağlantıları; birçok goroutine eriştiği için mutex ile korunur.
 
 // POST /messages: şifreli mesajı kaydeder.
 func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request) {

@@ -52,8 +52,8 @@ data class ChatWithLast(
     val unread: Int,
 )
 
-// ══ SUNUM 11: Room ══
-//    @Entity = tablo, @Dao = sorgular. Flow döndüren sorgu: tablo değişince ekran kendiliğinden güncellenir.
+// Room
+// @Entity = tablo, @Dao = sorgular. Flow döndüren sorgu: tablo değişince ekran kendiliğinden güncellenir.
 @Dao
 interface ChatDao {
     // Flow: tablo her değiştiğinde yeni listeyi kendiliğinden yayınlar.

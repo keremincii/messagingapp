@@ -43,9 +43,9 @@ class ChatViewModel(
 
     var other by mutableStateOf<UserEntity?>(null)
         private set
-    // ══ SUNUM 13: Compose state ══
-    //    mutableStateOf: değer değişince onu kullanan ekran parçası yeniden çizilir.
-    //    private set: dışarıdan sadece okunur, sadece ViewModel değiştirir.
+    // Compose state
+    // mutableStateOf: değer değişince onu kullanan ekran parçası yeniden çizilir.
+    // private set: dışarıdan sadece okunur, sadece ViewModel değiştirir.
     var bubbles by mutableStateOf<List<Bubble>>(emptyList())
         private set
     var input by mutableStateOf("")
@@ -114,9 +114,9 @@ class ChatViewModel(
         sendContent { Content.Text(text) }.invokeOnCompletion { if (error == null) input = "" }
     }
 
-    // ══ SUNUM 06: Fotoğraf gönderme ══
-    //    Fotoğraf küçültülür, rastgele bir AES anahtarıyla şifrelenip yüklenir.
-    //    Mesajın içine sadece 'dosya no + anahtar' konur, o da normal mesaj gibi şifrelenir.
+    // Fotoğraf gönderme
+    // Fotoğraf küçültülür, rastgele bir AES anahtarıyla şifrelenip yüklenir.
+    // Mesajın içine sadece 'dosya no + anahtar' konur, o da normal mesaj gibi şifrelenir.
     /**
      * Fotoğraf gönderimi:
      * 1) küçült, 2) rastgele anahtarla AES-GCM ile şifrele, 3) sunucuya yükle,
@@ -132,9 +132,9 @@ class ChatViewModel(
         }
     }
 
-    // ══ SUNUM 05: Mesaj neden İKİ kere şifreleniyor? ══
-    //    bodyForReceiver: alıcının anahtarıyla, o okusun. bodyForSender: benim anahtarımla, ben de okuyayım.
-    //    Sunucu ikisini de açamaz.
+    // Mesaj neden İKİ kere şifreleniyor?
+    // bodyForReceiver: alıcının anahtarıyla, o okusun. bodyForSender: benim anahtarımla, ben de okuyayım.
+    // Sunucu ikisini de açamaz.
     private fun sendContent(build: suspend () -> Content) = viewModelScope.launch {
         val receiver = other ?: return@launch
         if (sending) return@launch

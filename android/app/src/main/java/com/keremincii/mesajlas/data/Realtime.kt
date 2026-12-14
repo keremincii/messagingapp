@@ -39,9 +39,9 @@ private data class ClientEvent(
     @SerialName("up_to") val upTo: Long,
 )
 
-// ══ SUNUM 09: WebSocket: anlık mesaj ══
-//    Bağlantı açık kalır, sunucu yeni mesajı anında gönderir. connected: 'Bağlanıyor…' yazısı buna bağlı.
-//    Koparsa 1, 2, 4… en fazla 30 sn bekleyip tekrar bağlanır (exponential backoff).
+// WebSocket: anlık mesaj
+// Bağlantı açık kalır, sunucu yeni mesajı anında gönderir. connected: 'Bağlanıyor…' yazısı buna bağlı.
+// Koparsa 1, 2, 4… en fazla 30 sn bekleyip tekrar bağlanır (exponential backoff).
 /**
  * Sunucuya sürekli açık WebSocket bağlantısı.
  *
