@@ -11,6 +11,7 @@ import com.keremincii.messagingapp.data.Realtime
 import com.keremincii.messagingapp.data.RegisterRequest
 import com.keremincii.messagingapp.data.Session
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 import kotlin.coroutines.cancellation.CancellationException
 
 // Kayıt ekranının durumu ve iş mantığı
@@ -53,7 +54,8 @@ class RegisterViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = "Sunucuya bağlanılamadı. İnternet bağlantını kontrol et."
+                error = if (e is HttpException && e.code() == 409) "Bu isim zaten alınmış" // aynı isim var
+                else "Sunucuya bağlanılamadı. İnternet bağlantını kontrol et."
             } finally {
                 loading = false
             }

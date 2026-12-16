@@ -4,10 +4,13 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type registerRequest struct {
@@ -44,6 +47,11 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		 VALUES ($1, $2, $3) RETURNING id`,
 		req.DisplayName, req.PublicKey, hash[:],
 	).Scan(&id)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // aynı isim var
+		http.Error(w, "name taken", http.StatusConflict)
+		return
+	}
 	if err != nil {
 		slog.Error("register", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)

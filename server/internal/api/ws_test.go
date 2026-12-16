@@ -34,8 +34,20 @@ func TestChatFlow(t *testing.T) {
 	ts := httptest.NewServer(New(pool).Routes())
 	defer ts.Close()
 
-	alice := register(t, ts.URL, "alice")
-	bob := register(t, ts.URL, "bob")
+	p := strconv.FormatInt(time.Now().UnixNano(), 10) // isimler benzersiz olmalı
+	alice := register(t, ts.URL, "alice"+p)
+	bob := register(t, ts.URL, "bob"+p)
+
+	// Aynı isim, harfleri büyük olsa da reddedilir.
+	body, _ := json.Marshal(registerRequest{DisplayName: "ALICE" + p, PublicKey: []byte("key")})
+	resp, err := http.Post(ts.URL+"/register", "application/json", bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("409 bekleniyordu: %d", resp.StatusCode)
+	}
 
 	aliceWS := dial(t, ctx, ts.URL, alice.Token)
 	defer aliceWS.CloseNow()
