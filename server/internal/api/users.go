@@ -15,6 +15,8 @@ type user struct {
 	ID          int64      `json:"id"`
 	DisplayName string     `json:"display_name"`
 	PublicKey   []byte     `json:"public_key"`
+	Status      string     `json:"status"`
+	AvatarID    *int64     `json:"avatar_id"` // profil fotoğrafı yoksa null
 	Online      bool       `json:"online"`
 	LastSeen    *time.Time `json:"last_seen"` // hiç bağlanmadıysa null
 }
@@ -22,8 +24,8 @@ type user struct {
 func (s *Server) getUser(w http.ResponseWriter, r *http.Request, id int64) {
 	var u user
 	err := s.db.QueryRow(r.Context(),
-		`SELECT id, display_name, public_key, last_seen FROM users WHERE id = $1`, id,
-	).Scan(&u.ID, &u.DisplayName, &u.PublicKey, &u.LastSeen)
+		`SELECT id, display_name, public_key, status, avatar_id, last_seen FROM users WHERE id = $1`, id,
+	).Scan(&u.ID, &u.DisplayName, &u.PublicKey, &u.Status, &u.AvatarID, &u.LastSeen)
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.Error(w, "user not found", http.StatusNotFound)
 		return
@@ -62,7 +64,7 @@ func (s *Server) searchUsers(w http.ResponseWriter, r *http.Request) {
 
 	// hata CollectRows'ta döner (pgx kullanımı)
 	rows, _ := s.db.Query(r.Context(),
-		`SELECT id, display_name, public_key, last_seen
+		`SELECT id, display_name, public_key, status, avatar_id, last_seen
 		   FROM users
 		  WHERE display_name ILIKE '%' || $1 || '%' AND id <> $2
 		  ORDER BY display_name
@@ -71,7 +73,7 @@ func (s *Server) searchUsers(w http.ResponseWriter, r *http.Request) {
 	)
 	users, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (user, error) {
 		var u user
-		err := row.Scan(&u.ID, &u.DisplayName, &u.PublicKey, &u.LastSeen)
+		err := row.Scan(&u.ID, &u.DisplayName, &u.PublicKey, &u.Status, &u.AvatarID, &u.LastSeen)
 		u.Online = s.hub.isOnline(u.ID)
 		return u, err
 	})

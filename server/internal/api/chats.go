@@ -29,7 +29,7 @@ func (s *Server) listChats(w http.ResponseWriter, r *http.Request) {
 			 WHERE sender_id = $1 OR receiver_id = $1
 			 ORDER BY other, id DESC
 		)
-		SELECT u.id, u.display_name, u.public_key, u.last_seen,
+		SELECT u.id, u.display_name, u.public_key, u.status, u.avatar_id, u.last_seen,
 		       l.id, l.sender_id, l.receiver_id, l.body, l.created_at, l.read_at,
 		       (SELECT count(*) FROM messages
 		         WHERE sender_id = l.other AND receiver_id = $1 AND read_at IS NULL)
@@ -42,7 +42,7 @@ func (s *Server) listChats(w http.ResponseWriter, r *http.Request) {
 		var c chat
 		u, m := &c.User, &c.LastMessage
 		err := row.Scan(
-			&u.ID, &u.DisplayName, &u.PublicKey, &u.LastSeen,
+			&u.ID, &u.DisplayName, &u.PublicKey, &u.Status, &u.AvatarID, &u.LastSeen,
 			&m.ID, &m.SenderID, &m.ReceiverID, &m.Body, &m.CreatedAt, &m.ReadAt,
 			&c.Unread,
 		)

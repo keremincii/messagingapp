@@ -17,3 +17,7 @@ fun formatTime(iso: String): String {
 /** "son görülme bugün 14:32" gibi. */
 fun formatLastSeen(iso: String?): String =
     if (iso == null) "çevrimdışı" else "son görülme ${formatTime(iso)}"
+
+/** İsmin altındaki satır: "çevrimiçi · Derste" */
+fun subtitle(online: Boolean, lastSeen: String?, status: String): String =
+    listOf(if (online) "çevrimiçi" else formatLastSeen(lastSeen), status).filter { it.isNotBlank() }.joinToString(" · ")

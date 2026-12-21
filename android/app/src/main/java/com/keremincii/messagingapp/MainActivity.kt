@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -21,6 +22,9 @@ import com.keremincii.messagingapp.ui.chat.ChatScreen
 import com.keremincii.messagingapp.ui.chat.ChatViewModel
 import com.keremincii.messagingapp.ui.chats.ChatsScreen
 import com.keremincii.messagingapp.ui.chats.ChatsViewModel
+import com.keremincii.messagingapp.ui.chats.LocalAvatarLoader
+import com.keremincii.messagingapp.ui.profile.ProfileScreen
+import com.keremincii.messagingapp.ui.profile.ProfileViewModel
 import com.keremincii.messagingapp.ui.register.RegisterScreen
 import com.keremincii.messagingapp.ui.register.RegisterViewModel
 import com.keremincii.messagingapp.ui.search.SearchScreen
@@ -40,44 +44,53 @@ class MainActivity : ComponentActivity() {
                 val start = if (app.session.isRegistered) "chats" else "register"
 
                 // Ekranlar arası geçiş (Navigation)
-                NavHost(nav, startDestination = start) {
-                    composable("register") {
-                        Box(Modifier.safeDrawingPadding()) {
-                            RegisterScreen(
-                                vm = vm { RegisterViewModel(app.api, app.crypto, app.session, app.realtime) },
-                                onRegistered = {
-                                    nav.navigate("chats") { popUpTo("register") { inclusive = true } }
-                                },
+                CompositionLocalProvider(LocalAvatarLoader provides app.repo::avatar) {
+                    NavHost(nav, startDestination = start) {
+                        composable("register") {
+                            Box(Modifier.safeDrawingPadding()) {
+                                RegisterScreen(
+                                    vm = vm { RegisterViewModel(app.api, app.crypto, app.session, app.realtime) },
+                                    onRegistered = {
+                                        nav.navigate("chats") { popUpTo("register") { inclusive = true } }
+                                    },
+                                )
+                            }
+                        }
+                        composable("chats") {
+                            // Kayıtlı kullanıcı buraya ilk geldiğinde anlık bağlantıyı aç.
+                            ChatsScreen(
+                                vm = vm { ChatsViewModel(app.repo, app.crypto, app.realtime, app.session.userId) },
+                                onOpenChat = { id -> nav.navigate("chat/$id") },
+                                onNewChat = { nav.navigate("search") },
+                                onProfile = { nav.navigate("profile") },
                             )
                         }
-                    }
-                    composable("chats") {
-                        // Kayıtlı kullanıcı buraya ilk geldiğinde anlık bağlantıyı aç.
-                        ChatsScreen(
-                            vm = vm { ChatsViewModel(app.repo, app.crypto, app.realtime, app.session.userId) },
-                            onOpenChat = { id -> nav.navigate("chat/$id") },
-                            onNewChat = { nav.navigate("search") },
-                        )
-                    }
-                    composable("search") {
-                        SearchScreen(
-                            vm = vm { SearchViewModel(app.api) },
-                            onBack = { nav.popBackStack() },
-                            // Geri tuşu sohbet listesine dönsün
-                            onPick = { id -> nav.navigate("chat/$id") { popUpTo("chats") } },
-                        )
-                    }
-                    composable(
-                        "chat/{userId}",
-                        arguments = listOf(navArgument("userId") { type = NavType.LongType }),
-                    ) { entry ->
-                        val userId = entry.arguments!!.getLong("userId")
-                        ChatScreen(
-                            vm = vm {
-                                ChatViewModel(app.repo, app.crypto, app.photos, app.realtime, app.session.userId, userId)
-                            },
-                            onBack = { nav.popBackStack() },
-                        )
+                        composable("profile") {
+                            ProfileScreen(
+                                vm = vm { ProfileViewModel(app.api, app.repo, app.photos) },
+                                onBack = { nav.popBackStack() },
+                            )
+                        }
+                        composable("search") {
+                            SearchScreen(
+                                vm = vm { SearchViewModel(app.api) },
+                                onBack = { nav.popBackStack() },
+                                // Geri tuşu sohbet listesine dönsün
+                                onPick = { id -> nav.navigate("chat/$id") { popUpTo("chats") } },
+                            )
+                        }
+                        composable(
+                            "chat/{userId}",
+                            arguments = listOf(navArgument("userId") { type = NavType.LongType }),
+                        ) { entry ->
+                            val userId = entry.arguments!!.getLong("userId")
+                            ChatScreen(
+                                vm = vm {
+                                    ChatViewModel(app.repo, app.crypto, app.photos, app.recorder, app.player, app.realtime, app.session.userId, userId)
+                                },
+                                onBack = { nav.popBackStack() },
+                            )
+                        }
                     }
                 }
             }

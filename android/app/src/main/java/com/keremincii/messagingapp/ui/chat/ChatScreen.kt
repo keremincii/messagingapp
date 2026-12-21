@@ -1,5 +1,7 @@
 package com.keremincii.messagingapp.ui.chat
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,9 +23,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -42,10 +49,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.keremincii.messagingapp.ui.chats.Avatar
 import com.keremincii.messagingapp.data.Content
-import com.keremincii.messagingapp.ui.formatLastSeen
+import com.keremincii.messagingapp.ui.subtitle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,6 +67,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import com.keremincii.messagingapp.ui.formatTime
@@ -87,12 +100,13 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
                 title = {
                     val user = vm.other
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (user != null) Avatar(user.name, online = false)
+                        if (user != null) Avatar(user.name, online = false, photoId = user.avatarId)
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(user?.name ?: "…", style = MaterialTheme.typography.titleMedium)
                             if (user != null) Text(
-                                if (user.online) "çevrimiçi" else formatLastSeen(user.lastSeen),
+                                subtitle(user.online, user.lastSeen, user.status),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -111,7 +125,7 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
             ) {
                 item { E2ENotice() }
-                items(vm.bubbles, key = { it.id }) { BubbleItem(it, vm::loadImage) }
+                items(vm.bubbles, key = { it.id }) { BubbleItem(it, vm::loadImage, vm.playingId, vm::togglePlay) }
             }
             vm.error?.let {
                 Text(it, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error)
@@ -121,11 +135,38 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
             val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
                 if (uri != null) vm.sendPhoto(uri)
             }
-            InputBar(
+            var pickingSticker by remember { mutableStateOf(false) }
+            if (pickingSticker) StickerPicker(
+                onPick = { pickingSticker = false; vm.sendSticker(it) },
+                onDismiss = { pickingSticker = false },
+            )
+
+            // Mikrofon izni ilk kullanımda sorulur
+            val context = LocalContext.current
+            var micDenied by remember { mutableStateOf(false) }
+            val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                micDenied = !granted
+                if (granted) vm.startRecording()
+            }
+            if (micDenied) Text(
+                "Sesli mesaj için ayarlardan mikrofon izni ver.",
+                Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error,
+            )
+
+            val seconds = vm.recordingSeconds
+            if (seconds != null) RecordingBar(seconds, onCancel = vm::cancelRecording, onSend = vm::sendVoice)
+            else InputBar(
                 text = vm.input,
                 enabled = vm.other != null && !vm.sending,
                 onChange = vm::onInputChange,
                 onSend = vm::send,
+                onSticker = { pickingSticker = true },
+                onMic = {
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        micDenied = false
+                        vm.startRecording()
+                    } else askMic.launch(Manifest.permission.RECORD_AUDIO)
+                },
                 onAttach = {
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
@@ -153,7 +194,12 @@ private fun E2ENotice() {
 }
 
 @Composable
-private fun BubbleItem(b: Bubble, loadImage: suspend (Content.Image) -> ImageBitmap?) {
+private fun BubbleItem(
+    b: Bubble,
+    loadImage: suspend (Content.Image) -> ImageBitmap?,
+    playingId: Long?,
+    onPlay: (Content.Audio) -> Unit,
+) {
     val p = LocalChatPalette.current
     Row(
         Modifier.fillMaxWidth(),
@@ -163,12 +209,17 @@ private fun BubbleItem(b: Bubble, loadImage: suspend (Content.Image) -> ImageBit
             Modifier
                 .widthIn(max = 300.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (b.mine) p.myBubble else p.theirBubble)
+                .background(
+                    if (b.content is Content.Sticker) Color.Transparent // sticker balonsuz
+                    else if (b.mine) p.myBubble else p.theirBubble
+                )
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
             when (val c = b.content) {
                 is Content.Text -> Text(c.text, color = p.bubbleText)
                 is Content.Image -> EncryptedImage(c, loadImage)
+                is Content.Audio -> VoiceMessage(c, playing = playingId == c.id, onClick = { onPlay(c) })
+                is Content.Sticker -> StickerView(c.name)
             }
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 Text(formatTime(b.time), style = MaterialTheme.typography.labelSmall, color = p.meta)
@@ -185,6 +236,26 @@ private fun BubbleItem(b: Bubble, loadImage: suspend (Content.Image) -> ImageBit
         }
     }
 }
+
+// Sesli mesaj balonu
+@Composable
+private fun VoiceMessage(audio: Content.Audio, playing: Boolean, onClick: () -> Unit) {
+    val p = LocalChatPalette.current
+    Row(Modifier.width(180.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onClick) {
+            Icon(
+                if (playing) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                contentDescription = if (playing) "Durdur" else "Dinle",
+                tint = Green, modifier = Modifier.size(32.dp),
+            )
+        }
+        Icon(Icons.Filled.Mic, contentDescription = null, tint = p.meta, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(if (playing) "Çalıyor…" else formatDuration(audio.seconds), color = p.bubbleText)
+    }
+}
+
+private fun formatDuration(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
 
 // Şifreli fotoğrafı indirip çözerek göster
 @Composable
@@ -206,6 +277,26 @@ private fun EncryptedImage(img: Content.Image, load: suspend (Content.Image) -> 
     }
 }
 
+// Kayıt sürerken yazı alanının yerine gelir
+@Composable
+private fun RecordingBar(seconds: Int, onCancel: () -> Unit, onSend: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onCancel) {
+            Icon(Icons.Filled.Delete, contentDescription = "Kaydı sil", tint = MaterialTheme.colorScheme.error)
+        }
+        Text("Kaydediliyor  ${formatDuration(seconds)}", Modifier.weight(1f), color = LocalChatPalette.current.bubbleText)
+        FilledIconButton(
+            onClick = onSend,
+            shape = CircleShape,
+            modifier = Modifier.size(52.dp),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Green),
+        ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Sesi gönder", tint = Color.White) }
+    }
+}
+
 @Composable
 private fun InputBar(
     text: String,
@@ -213,6 +304,8 @@ private fun InputBar(
     onChange: (String) -> Unit,
     onSend: () -> Unit,
     onAttach: () -> Unit,
+    onSticker: () -> Unit,
+    onMic: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(8.dp),
@@ -220,6 +313,9 @@ private fun InputBar(
     ) {
         IconButton(onClick = onAttach, enabled = enabled) {
             Icon(Icons.Filled.Image, contentDescription = "Fotoğraf gönder", tint = LocalChatPalette.current.meta)
+        }
+        IconButton(onClick = onSticker, enabled = enabled) {
+            Icon(Icons.Filled.EmojiEmotions, contentDescription = "Sticker gönder", tint = LocalChatPalette.current.meta)
         }
         TextField(
             value = text,
@@ -236,13 +332,14 @@ private fun InputBar(
         )
         Spacer(Modifier.width(8.dp))
         FilledIconButton(
-            onClick = onSend,
-            enabled = enabled && text.isNotBlank(),
+            onClick = if (text.isBlank()) onMic else onSend, // yazı yoksa mikrofon
+            enabled = enabled,
             shape = CircleShape,
             modifier = Modifier.size(52.dp),
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = Green),
         ) {
-            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Gönder", tint = Color.White)
+            if (text.isBlank()) Icon(Icons.Filled.Mic, contentDescription = "Sesli mesaj", tint = Color.White)
+            else Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Gönder", tint = Color.White)
         }
     }
 }

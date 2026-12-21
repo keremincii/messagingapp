@@ -12,6 +12,7 @@ import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 import kotlin.io.encoding.Base64
@@ -23,6 +24,9 @@ interface Api {
 
     @GET("me")
     suspend fun me(): User
+
+    @PUT("me")
+    suspend fun updateMe(@Body req: ProfileRequest): User
 
     @GET("users/{id}")
     suspend fun user(@Path("id") id: Long): User
@@ -39,7 +43,7 @@ interface Api {
     @POST("messages")
     suspend fun send(@Body req: SendRequest): Message
 
-    /** Şifrelenmiş fotoğrafı ham bayt olarak yükler. */
+    /** Dosyayı (şifreli fotoğraf/ses, profil fotoğrafı) ham bayt olarak yükler. */
     @POST("attachments")
     suspend fun upload(@Body data: RequestBody): Uploaded
 
@@ -68,6 +72,14 @@ data class User(
     @SerialName("public_key") @Serializable(Base64Bytes::class) val publicKey: ByteArray,
     val online: Boolean = false,
     @SerialName("last_seen") val lastSeen: String? = null,
+    val status: String = "",
+    @SerialName("avatar_id") val avatarId: Long? = null, // profil fotoğrafı
+)
+
+@Serializable
+data class ProfileRequest(
+    val status: String,
+    @SerialName("avatar_id") val avatarId: Long?,
 )
 
 @Serializable

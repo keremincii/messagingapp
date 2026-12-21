@@ -171,12 +171,9 @@ func (b *bot) reply(ctx context.Context, ws *websocket.Conn, m *message) error {
 	}
 	log.Printf("<- %d: %q", m.SenderID, text)
 
-	reply := []byte("🤖 Aldım: " + string(text))
-	if desc, ok, err := b.describePhoto(text); ok {
-		if err != nil {
-			return err
-		}
-		reply = []byte("🤖 Fotoğrafı aldım ve çözdüm: " + desc)
+	reply, err := b.answer(text)
+	if err != nil {
+		return err
 	}
 
 	// Biraz "okuyormuş" gibi bekle, sonra mavi tik.
@@ -219,54 +216,80 @@ func (b *bot) reply(ctx context.Context, ws *websocket.Conn, m *message) error {
 	return nil
 }
 
-// Android'deki Content.Image ile aynı biçim: \x01 + {"id":..,"key":".."}.
-type photoRef struct {
-	ID  int64  `json:"id"`
-	Key []byte `json:"key"`
+// Android'deki Content ile aynı işaretler: mesajın ilk karakteri türünü söyler.
+const (
+	markImage   = 0x01
+	markAudio   = 0x02
+	markSticker = 0x03
+)
+
+// fileRef, şifreli bir dosyanın (fotoğraf ya da ses) numarası ve anahtarı.
+type fileRef struct {
+	ID      int64  `json:"id"`
+	Key     []byte `json:"key"`
+	Seconds int    `json:"seconds"` // sadece ses
 }
 
-// describePhoto, şifreli fotoğrafı indirip çözer ve boyutunu döndürür.
-func (b *bot) describePhoto(text []byte) (string, bool, error) {
-	if len(text) == 0 || text[0] != 0x01 {
-		return "", false, nil
+// answer, gelen mesajın türüne göre cevabı hazırlar.
+func (b *bot) answer(text []byte) ([]byte, error) {
+	if len(text) == 0 {
+		return []byte("🤖 Boş mesaj aldım"), nil
 	}
-	var ref photoRef
-	if err := json.Unmarshal(text[1:], &ref); err != nil {
-		return "", true, err
+	switch text[0] {
+	case markSticker:
+		return text, nil // aynı sticker'ı geri gönder
+	case markImage, markAudio:
+		var ref fileRef
+		if err := json.Unmarshal(text[1:], &ref); err != nil {
+			return nil, err
+		}
+		data, err := b.openFile(ref)
+		if err != nil {
+			return nil, err
+		}
+		if text[0] == markAudio {
+			return fmt.Appendf(nil, "🤖 Sesli mesajı aldım ve çözdüm: %d sn, %d KB", ref.Seconds, len(data)/1024), nil
+		}
+		cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+		if err != nil {
+			return nil, err
+		}
+		return fmt.Appendf(nil, "🤖 Fotoğrafı aldım ve çözdüm: %dx%d, %d KB", cfg.Width, cfg.Height, len(data)/1024), nil
+	default:
+		return []byte("🤖 Aldım: " + string(text)), nil
 	}
+}
 
+// openFile, şifreli dosyayı indirip çözer.
+func (b *bot) openFile(ref fileRef) ([]byte, error) {
 	req, _ := http.NewRequest("GET", fmt.Sprintf("%s/attachments/%d", b.base, ref.ID), nil)
 	req.Header.Set("Authorization", "Bearer "+b.token)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return "", true, err
+		return nil, err
 	}
 	defer resp.Body.Close()
 	sealed, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return "", true, err
+		return nil, err
 	}
 
 	block, err := aes.NewCipher(ref.Key)
 	if err != nil {
-		return "", true, err
+		return nil, err
 	}
 	gcm, err := cipher.NewGCM(block)
 	if err != nil {
-		return "", true, err
+		return nil, err
 	}
 	if len(sealed) < gcm.NonceSize() {
-		return "", true, errors.New("ek çok kısa")
+		return nil, errors.New("ek çok kısa")
 	}
-	jpeg, err := gcm.Open(nil, sealed[:gcm.NonceSize()], sealed[gcm.NonceSize():], nil)
+	data, err := gcm.Open(nil, sealed[:gcm.NonceSize()], sealed[gcm.NonceSize():], nil)
 	if err != nil {
-		return "", true, fmt.Errorf("fotoğraf çözülemedi: %w", err)
+		return nil, fmt.Errorf("dosya çözülemedi: %w", err)
 	}
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(jpeg))
-	if err != nil {
-		return "", true, err
-	}
-	return fmt.Sprintf("%dx%d, %d KB", cfg.Width, cfg.Height, len(jpeg)/1024), true, nil
+	return data, nil
 }
 
 func (b *bot) call(method, path string, in, out any) error {

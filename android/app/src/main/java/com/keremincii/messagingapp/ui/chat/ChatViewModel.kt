@@ -15,9 +15,13 @@ import com.keremincii.messagingapp.data.Photos
 import com.keremincii.messagingapp.data.Crypto
 import com.keremincii.messagingapp.data.Realtime
 import com.keremincii.messagingapp.data.SendRequest
+import com.keremincii.messagingapp.data.VoicePlayer
+import com.keremincii.messagingapp.data.VoiceRecorder
 import com.keremincii.messagingapp.data.local.UserEntity
 import kotlinx.coroutines.Dispatchers
 import com.keremincii.messagingapp.data.runSuspendCatching
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -36,6 +40,8 @@ class ChatViewModel(
     private val repo: ChatRepository,
     private val crypto: Crypto,
     private val photos: Photos,
+    private val recorder: VoiceRecorder,
+    private val player: VoicePlayer,
     realtime: Realtime,
     private val myId: Long,
     private val otherId: Long,
@@ -53,6 +59,13 @@ class ChatViewModel(
     var error by mutableStateOf<String?>(null)
         private set
 
+    var recordingSeconds by mutableStateOf<Int?>(null) // null: kayıt yok
+        private set
+    var playingId by mutableStateOf<Long?>(null) // şu an çalan ses
+        private set
+
+    private var recordTimer: Job? = null
+    private var playJob: Job? = null
     private val decrypted = HashMap<Long, Content>() // çözülmüş mesajlar önbelleği
     // Çözülmüş fotoğraflar: kaydırınca tekrar tekrar indirip çözmeyelim.
     private val images = HashMap<Long, ImageBitmap>()
@@ -116,6 +129,88 @@ class ChatViewModel(
         }
     }
 
+    fun sendSticker(name: String) {
+        sendContent { Content.Sticker(name) }
+    }
+
+    // Sesli mesaj: kaydı başlat
+    fun startRecording() {
+        if (sending || recordingSeconds != null) return
+        stopPlaying()
+        try {
+            recorder.start()
+        } catch (e: Exception) {
+            recorder.cancel()
+            error = "Mikrofon açılamadı."
+            return
+        }
+        error = null
+        recordingSeconds = 0
+        recordTimer = viewModelScope.launch {
+            while (true) {
+                delay(1000)
+                val s = (recordingSeconds ?: break) + 1
+                recordingSeconds = s
+                if (s >= MAX_VOICE_SECONDS) sendVoice()
+            }
+        }
+    }
+
+    fun cancelRecording() {
+        recordTimer?.cancel()
+        recordingSeconds = null
+        recorder.cancel()
+    }
+
+    // Sesli mesaj gönderme: fotoğraf gibi AES ile şifrele, yükle, anahtarı mesajla gönder
+    fun sendVoice() {
+        val seconds = recordingSeconds ?: return
+        if (seconds < 1) {
+            cancelRecording()
+            error = "Ses çok kısa."
+            return
+        }
+        recordTimer?.cancel()
+        recordingSeconds = null
+        val audio = try {
+            recorder.stop()
+        } catch (e: Exception) {
+            error = "Ses kaydedilemedi."
+            return
+        }
+        sendContent {
+            val key = Photos.newKey()
+            val sealed = withContext(Dispatchers.Default) { Photos.seal(audio, key) }
+            Content.Audio(repo.upload(sealed), key, seconds)
+        }
+    }
+
+    // Sesi indir, çöz, çal (çalıyorsa durdur)
+    fun togglePlay(audio: Content.Audio) {
+        val wasPlaying = playingId == audio.id
+        stopPlaying()
+        if (wasPlaying) return
+        playingId = audio.id
+        playJob = viewModelScope.launch {
+            try {
+                val sealed = repo.attachment(audio.id)
+                val data = withContext(Dispatchers.Default) { Photos.open(sealed, audio.key) }
+                player.play(data) { playingId = null }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                playingId = null
+                error = "Ses açılamadı."
+            }
+        }
+    }
+
+    private fun stopPlaying() {
+        playJob?.cancel()
+        player.stop()
+        playingId = null
+    }
+
     // Mesaj neden İKİ kere şifreleniyor?
     private fun sendContent(build: suspend () -> Content) = viewModelScope.launch {
         val receiver = other ?: return@launch
@@ -161,6 +256,12 @@ class ChatViewModel(
     }
 
     override fun onCleared() {
+        cancelRecording()
+        stopPlaying()
         if (repo.openPeer == otherId) repo.openPeer = null
+    }
+
+    private companion object {
+        const val MAX_VOICE_SECONDS = 120
     }
 }

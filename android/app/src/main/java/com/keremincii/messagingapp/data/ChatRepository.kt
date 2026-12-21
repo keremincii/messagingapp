@@ -1,5 +1,8 @@
 package com.keremincii.messagingapp.data
 
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import com.keremincii.messagingapp.data.local.ChatDao
 import com.keremincii.messagingapp.data.local.ChatEntity
 import com.keremincii.messagingapp.data.local.ChatWithLast
@@ -13,6 +16,7 @@ import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.time.OffsetDateTime
 
 // Çevrimdışı çalışma: her şey önce Room'a yazılır, ekranlar Room'u okur
@@ -67,16 +71,16 @@ class ChatRepository(
         save(listOf(api.send(req)))
     }
 
-    /** Şifreli fotoğrafı yükler, sunucudaki numarasını döndürür. */
-    suspend fun upload(sealed: ByteArray): Long {
-        val id = api.upload(sealed.toRequestBody("application/octet-stream".toMediaType())).id
+    /** Dosyayı yükler, sunucudaki numarasını döndürür. */
+    suspend fun upload(data: ByteArray): Long {
+        val id = api.upload(data.toRequestBody("application/octet-stream".toMediaType())).id
         withContext(Dispatchers.IO) {
-            File(attachmentDir, id.toString()).writeBytes(sealed) // gönderen tekrar indirmesin
+            File(attachmentDir, id.toString()).writeBytes(data) // gönderen tekrar indirmesin
         }
         return id
     }
 
-    // Şifreli fotoğrafı getir (önce telefondaki kopya)
+    // Dosyayı getir (önce telefondaki kopya)
     suspend fun attachment(id: Long): ByteArray = withContext(Dispatchers.IO) {
         val file = File(attachmentDir, id.toString())
         if (file.exists()) return@withContext file.readBytes()
@@ -84,6 +88,13 @@ class ChatRepository(
         file.writeBytes(data)
         data
     }
+
+    // Profil fotoğrafı: herkese açık olduğu için şifresiz
+    private val avatars = ConcurrentHashMap<Long, ImageBitmap>()
+    suspend fun avatar(id: Long): ImageBitmap? = avatars[id] ?: runSuspendCatching {
+        val jpeg = attachment(id)
+        BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size).asImageBitmap()
+    }.getOrNull()?.also { avatars[id] = it }
 
     // Okundu bilgisi (mavi tik)
     suspend fun markRead(peerId: Long, upTo: Long) {
@@ -115,5 +126,5 @@ class ChatRepository(
     private fun Message.peerFor(me: Long) = if (senderId == me) receiverId else senderId
     private fun Message.toEntity() =
         MessageEntity(id, peerFor(myId()), senderId, body, createdAt, readAt)
-    private fun User.toEntity() = UserEntity(id, displayName, publicKey, online, lastSeen)
+    private fun User.toEntity() = UserEntity(id, displayName, publicKey, online, lastSeen, status, avatarId)
 }

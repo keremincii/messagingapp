@@ -7,6 +7,8 @@ import com.keremincii.messagingapp.data.Crypto
 import com.keremincii.messagingapp.data.Photos
 import com.keremincii.messagingapp.data.Realtime
 import com.keremincii.messagingapp.data.Session
+import com.keremincii.messagingapp.data.VoicePlayer
+import com.keremincii.messagingapp.data.VoiceRecorder
 import com.keremincii.messagingapp.data.local.AppDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +29,8 @@ class MessagingApp : Application() {
     lateinit var realtime: Realtime private set
     lateinit var repo: ChatRepository private set
     lateinit var photos: Photos private set
+    lateinit var recorder: VoiceRecorder private set
+    lateinit var player: VoicePlayer private set
 
     val json = Json { ignoreUnknownKeys = true }
 
@@ -64,6 +68,8 @@ class MessagingApp : Application() {
             attachmentDir = filesDir.resolve("attachments").apply { mkdirs() },
         )
         photos = Photos(contentResolver) // fotoğraf küçültme + şifreleme
+        recorder = VoiceRecorder(this) // sesli mesaj kaydı
+        player = VoicePlayer(cacheDir) // sesli mesaj çalma
 
         if (session.isRegistered) realtime.start() // kayıtlıysa anlık bağlantıyı aç
     }

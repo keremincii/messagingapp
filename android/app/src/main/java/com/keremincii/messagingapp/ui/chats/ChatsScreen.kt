@@ -1,5 +1,6 @@
 package com.keremincii.messagingapp.ui.chats
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material3.CircularProgressIndicator
@@ -23,18 +25,25 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.keremincii.messagingapp.ui.formatTime
 import com.keremincii.messagingapp.ui.theme.Green
@@ -47,6 +56,7 @@ fun ChatsScreen(
     vm: ChatsViewModel,
     onOpenChat: (userId: Long) -> Unit,
     onNewChat: () -> Unit,
+    onProfile: () -> Unit,
 ) {
     // Ekran her göründüğünde (ör. sohbetten geri dönünce) listeyi yenile.
     LaunchedEffect(Unit) { vm.refresh() }
@@ -59,6 +69,11 @@ fun ChatsScreen(
                         Text("MessagingApp", fontWeight = FontWeight.SemiBold)
                         // Bağlantı yokken yerel kopya gösteriliyor, kullanıcı bilsin.
                         if (vm.offline) Text("Bağlanıyor…", style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onProfile) {
+                        Icon(Icons.Filled.AccountCircle, contentDescription = "Profilim")
                     }
                 },
                 colors = appBarColors(),
@@ -94,7 +109,7 @@ private fun ChatRowItem(row: ChatRow, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(row.name, row.online)
+        Avatar(row.name, row.online, row.avatarId)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -128,14 +143,22 @@ private fun ChatRowItem(row: ChatRow, onClick: () -> Unit) {
     }
 }
 
+// Avatar fotoğrafını yükleyen fonksiyon (MainActivity verir)
+val LocalAvatarLoader = staticCompositionLocalOf<suspend (Long) -> ImageBitmap?> { { null } }
+
+// Profil fotoğrafı, yoksa ismin baş harfi
 @Composable
-fun Avatar(name: String, online: Boolean) {
+fun Avatar(name: String, online: Boolean, photoId: Long?, size: Dp = 52.dp) {
+    val load = LocalAvatarLoader.current
+    val photo by produceState<ImageBitmap?>(null, photoId) { value = photoId?.let { load(it) } }
     Box {
         Box(
-            Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            val bm = photo
+            if (bm != null) Image(bm, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
         }
         if (online) {
             Box(

@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.keremincii.messagingapp.ui.chats.Avatar
-import com.keremincii.messagingapp.ui.formatLastSeen
+import com.keremincii.messagingapp.ui.subtitle
 import com.keremincii.messagingapp.ui.theme.appBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,12 +63,12 @@ fun SearchScreen(vm: SearchViewModel, onBack: () -> Unit, onPick: (userId: Long)
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Avatar(user.displayName, user.online)
+                        Avatar(user.displayName, user.online, user.avatarId)
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(user.displayName, fontWeight = FontWeight.SemiBold)
                             Text(
-                                if (user.online) "çevrimiçi" else formatLastSeen(user.lastSeen),
+                                subtitle(user.online, user.lastSeen, user.status),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
