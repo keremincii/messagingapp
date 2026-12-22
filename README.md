@@ -11,6 +11,13 @@ Kullanıcı uygulamayı açar, kendine bir isim verir ve hemen mesajlaşmaya ba�
 - **Anlık mesajlaşma:** WebSocket üzerinden. Bağlantı koparsa uygulama kendiliğinden yeniden bağlanır ve kaçırılan mesajları çeker.
 - **Çevrimdışı çalışma:** Sohbetler ve mesajlar telefondaki Room veritabanında (şifreli halde) saklanır; internet yokken de görüntülenir.
 - **Fotoğraf gönderme:** Fotoğraf telefonda küçültülür, her fotoğrafa özel rastgele bir AES-256-GCM anahtarıyla şifrelenip sunucuya yüklenir. Anahtar, uçtan uca şifreli mesajın içinde karşı tarafa gider; sunucu fotoğrafı göremez.
+- **Sesli mesaj:** Ses telefonda kaydedilir ve fotoğraf gibi şifrelenip gönderilir.
+- **Emoji klavyesi**, kameradan ya da galeriden fotoğraf
+- **Yanıt ve tepki:** Mesaja basılı tutunca açılır. İkisi de uçtan uca şifreli mesaj olarak gider.
+- **Herkesten silme:** Şifreli içerik sunucudan da silinir.
+- **Hikaye:** 24 saat görünen şifreli fotoğraf. Anahtarı, sohbet edilen her kişi için ayrı şifrelenir.
+- **Profil fotoğrafı ve durum yazısı** (herkese açık, şifresiz)
+- **"Yazıyor…" bilgisi**
 - **Okundu bilgisi:** Gönderildi (✓) ve okundu (mavi ✓✓) işaretleri.
 - **Çevrimiçi durumu ve son görülme**
 - **Sohbet listesi:** Son mesaj, okunmamış mesaj sayısı, en son konuşulan en üstte.
@@ -62,8 +69,8 @@ messagingapp/
 │   └── migrations/             # veritabanı şeması
 └── android/                    # Android uygulaması
     └── app/src/main/java/com/keremincii/messagingapp/
-        ├── data/               # Api, Crypto, Realtime, Session
-        └── ui/                 # register, chats, search, chat ekranları
+        ├── data/               # Api, ChatRepository, Crypto, Realtime, Session, Room
+        └── ui/                 # register, chats, search, chat, profile, stories ekranları
 ```
 
 ## Kurulum ve Çalıştırma
@@ -123,20 +130,30 @@ docker compose up -d --build
 
 Güncelleme: `git pull && docker compose up -d --build`
 
+`server/migrations` klasöründeki dosyalar yalnızca veritabanı ilk kurulurken kendiliğinden çalışır. Var olan bir kurulumu güncellerken yeni dosyaları elle uygulayın:
+```bash
+docker compose exec -T db psql -U chat -v ON_ERROR_STOP=1 -1 -f - < ../server/migrations/<dosya>.sql
+```
+
 ## API
 
 | Metot | Yol | Açıklama |
 |---|---|---|
 | `POST` | `/register` | İsim + public key ile kayıt; `id` ve `token` döner |
 | `GET` | `/me` | Kendi profilim |
+| `PUT` | `/me` | Durum yazısını ve profil fotoğrafını değiştirme |
 | `GET` | `/users/{id}` | Kullanıcı bilgisi, public key, çevrimiçi durumu |
 | `GET` | `/users?q=` | İsimle arama |
 | `GET` | `/chats` | Sohbet listesi (son mesaj + okunmamış sayısı) |
 | `POST` | `/messages` | Şifreli mesaj gönderme |
 | `GET` | `/messages?with=&after=` | İki kişi arasındaki mesaj geçmişi |
-| `POST` | `/attachments` | Şifreli dosya (fotoğraf) yükleme, en fazla 5 MB |
-| `GET` | `/attachments/{id}` | Şifreli dosyayı indirme |
-| `GET` | `/ws` | WebSocket: `message`, `read`, `presence` olayları |
+| `DELETE` | `/messages/{id}` | Kendi mesajını herkesten silme |
+| `POST` | `/stories` | Hikaye paylaşma (kişi başına şifreli anahtarlarla) |
+| `GET` | `/stories` | Son 24 saatteki hikayeler |
+| `DELETE` | `/stories/{id}` | Kendi hikayesini silme |
+| `POST` | `/attachments` | Dosya (fotoğraf, ses) yükleme, en fazla 5 MB |
+| `GET` | `/attachments/{id}` | Dosyayı indirme |
+| `GET` | `/ws` | WebSocket: `message`, `update`, `read`, `presence`, `typing`, `story` olayları |
 
 `/register` ve `/health` dışındaki tüm uçlar `Authorization: Bearer <token>` başlığı ister.
 
