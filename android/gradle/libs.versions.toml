@@ -12,6 +12,7 @@ serialization = "1.9.0"
 tink = "1.18.0"
 room = "2.8.5"
 ksp = "2.3.15"
+emojiPicker = "1.5.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -33,6 +34,7 @@ tink-android = { group = "com.google.crypto.tink", name = "tink-android", versio
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+androidx-emoji-picker = { group = "androidx.emoji2", name = "emoji2-emojipicker", version.ref = "emojiPicker" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

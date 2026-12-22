@@ -1,8 +1,5 @@
 package com.keremincii.messagingapp.ui.profile
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,15 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.keremincii.messagingapp.ui.chats.Avatar
+import com.keremincii.messagingapp.ui.rememberPhotoPicker
 import com.keremincii.messagingapp.ui.theme.appBarColors
 
 // Profil ekranı
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(vm: ProfileViewModel, onBack: () -> Unit) {
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) vm.changePhoto(uri)
-    }
+    val pickPhoto = rememberPhotoPicker(vm::changePhoto)
     val me = vm.me
     val enabled = me != null && !vm.loading
 
@@ -62,7 +58,7 @@ fun ProfileScreen(vm: ProfileViewModel, onBack: () -> Unit) {
             ) {
                 Avatar(me?.displayName.orEmpty(), online = false, photoId = me?.avatarId, size = 128.dp)
                 TextButton(
-                    onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onClick = pickPhoto,
                     enabled = enabled,
                 ) { Text("Fotoğrafı değiştir") }
                 Text(me?.displayName.orEmpty(), style = MaterialTheme.typography.headlineSmall)

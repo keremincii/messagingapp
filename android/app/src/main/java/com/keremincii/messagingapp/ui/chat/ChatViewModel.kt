@@ -129,10 +129,6 @@ class ChatViewModel(
         }
     }
 
-    fun sendSticker(name: String) {
-        sendContent { Content.Sticker(name) }
-    }
-
     // Sesli mesaj: kaydı başlat
     fun startRecording() {
         if (sending || recordingSeconds != null) return

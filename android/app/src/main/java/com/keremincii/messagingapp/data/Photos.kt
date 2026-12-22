@@ -38,6 +38,7 @@ class Photos(private val resolver: ContentResolver) {
         val degrees = resolver.openInputStream(uri)?.use { ExifInterface(it).rotation() } ?: 0f
         val bitmap = if (degrees == 0f) small else
             Bitmap.createBitmap(small, 0, 0, small.width, small.height, Matrix().apply { postRotate(degrees) }, true)
+        if (uri.authority?.endsWith(".files") == true) resolver.delete(uri, null, null) // kameranın şifresiz kopyası kalmasın
         return ByteArrayOutputStream().use {
             bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it)
             it.toByteArray()

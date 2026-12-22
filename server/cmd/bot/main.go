@@ -218,9 +218,8 @@ func (b *bot) reply(ctx context.Context, ws *websocket.Conn, m *message) error {
 
 // Android'deki Content ile aynı işaretler: mesajın ilk karakteri türünü söyler.
 const (
-	markImage   = 0x01
-	markAudio   = 0x02
-	markSticker = 0x03
+	markImage = 0x01
+	markAudio = 0x02
 )
 
 // fileRef, şifreli bir dosyanın (fotoğraf ya da ses) numarası ve anahtarı.
@@ -236,8 +235,6 @@ func (b *bot) answer(text []byte) ([]byte, error) {
 		return []byte("🤖 Boş mesaj aldım"), nil
 	}
 	switch text[0] {
-	case markSticker:
-		return text, nil // aynı sticker'ı geri gönder
 	case markImage, markAudio:
 		var ref fileRef
 		if err := json.Unmarshal(text[1:], &ref); err != nil {

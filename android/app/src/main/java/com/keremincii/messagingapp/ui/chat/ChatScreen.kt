@@ -2,6 +2,7 @@ package com.keremincii.messagingapp.ui.chat
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -49,15 +51,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.emoji2.emojipicker.EmojiPickerView
 import com.keremincii.messagingapp.ui.chats.Avatar
 import com.keremincii.messagingapp.data.Content
+import com.keremincii.messagingapp.ui.rememberPhotoPicker
 import com.keremincii.messagingapp.ui.subtitle
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -69,6 +77,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -131,15 +140,10 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
                 Text(it, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error)
             }
             if (vm.sending) LinearProgressIndicator(Modifier.fillMaxWidth())
-            // Android'in kendi fotoğraf seçicisi: depolama izni gerektirmez.
-            val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-                if (uri != null) vm.sendPhoto(uri)
-            }
-            var pickingSticker by remember { mutableStateOf(false) }
-            if (pickingSticker) StickerPicker(
-                onPick = { pickingSticker = false; vm.sendSticker(it) },
-                onDismiss = { pickingSticker = false },
-            )
+            val pickPhoto = rememberPhotoPicker(vm::sendPhoto) // kamera ya da galeri
+            var showEmojis by remember { mutableStateOf(false) }
+            val focus = LocalFocusManager.current
+            BackHandler(enabled = showEmojis) { showEmojis = false }
 
             // Mikrofon izni ilk kullanımda sorulur
             val context = LocalContext.current
@@ -160,17 +164,21 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
                 enabled = vm.other != null && !vm.sending,
                 onChange = vm::onInputChange,
                 onSend = vm::send,
-                onSticker = { pickingSticker = true },
+                emojisOpen = showEmojis,
+                onEmoji = {
+                    showEmojis = !showEmojis
+                    if (showEmojis) focus.clearFocus() // klavyeyi kapat
+                },
+                onFocus = { showEmojis = false }, // klavye açılınca emojileri kapat
                 onMic = {
                     if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                         micDenied = false
                         vm.startRecording()
                     } else askMic.launch(Manifest.permission.RECORD_AUDIO)
                 },
-                onAttach = {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                },
+                onAttach = pickPhoto,
             )
+            if (showEmojis && seconds == null) EmojiPanel(onPick = { vm.onInputChange(vm.input + it) })
         }
     }
 }
@@ -209,17 +217,13 @@ private fun BubbleItem(
             Modifier
                 .widthIn(max = 300.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(
-                    if (b.content is Content.Sticker) Color.Transparent // sticker balonsuz
-                    else if (b.mine) p.myBubble else p.theirBubble
-                )
+                .background(if (b.mine) p.myBubble else p.theirBubble)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
             when (val c = b.content) {
                 is Content.Text -> Text(c.text, color = p.bubbleText)
                 is Content.Image -> EncryptedImage(c, loadImage)
                 is Content.Audio -> VoiceMessage(c, playing = playingId == c.id, onClick = { onPlay(c) })
-                is Content.Sticker -> StickerView(c.name)
             }
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 Text(formatTime(b.time), style = MaterialTheme.typography.labelSmall, color = p.meta)
@@ -297,6 +301,16 @@ private fun RecordingBar(seconds: Int, onCancel: () -> Unit, onSend: () -> Unit)
     }
 }
 
+// Emoji klavyesi (AndroidX'in hazır emoji listesi)
+@Composable
+private fun EmojiPanel(onPick: (String) -> Unit) {
+    val pick by rememberUpdatedState(onPick)
+    AndroidView(
+        factory = { EmojiPickerView(it).apply { setOnEmojiPickedListener { e -> pick(e.emoji) } } },
+        modifier = Modifier.fillMaxWidth().height(300.dp).navigationBarsPadding(),
+    )
+}
+
 @Composable
 private fun InputBar(
     text: String,
@@ -304,9 +318,14 @@ private fun InputBar(
     onChange: (String) -> Unit,
     onSend: () -> Unit,
     onAttach: () -> Unit,
-    onSticker: () -> Unit,
+    emojisOpen: Boolean,
+    onEmoji: () -> Unit,
+    onFocus: () -> Unit,
     onMic: () -> Unit,
 ) {
+    // Emoji eklenince imleç mesajın sonuna gitsin
+    var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    if (field.text != text) field = TextFieldValue(text, TextRange(text.length))
     Row(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -314,14 +333,17 @@ private fun InputBar(
         IconButton(onClick = onAttach, enabled = enabled) {
             Icon(Icons.Filled.Image, contentDescription = "Fotoğraf gönder", tint = LocalChatPalette.current.meta)
         }
-        IconButton(onClick = onSticker, enabled = enabled) {
-            Icon(Icons.Filled.EmojiEmotions, contentDescription = "Sticker gönder", tint = LocalChatPalette.current.meta)
+        IconButton(onClick = onEmoji, enabled = enabled) {
+            Icon(
+                Icons.Filled.EmojiEmotions, contentDescription = "Emoji",
+                tint = if (emojisOpen) Green else LocalChatPalette.current.meta,
+            )
         }
         TextField(
-            value = text,
-            onValueChange = onChange,
+            value = field,
+            onValueChange = { field = it; onChange(it.text) },
             placeholder = { Text("Mesaj") },
-            modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)),
+            modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).onFocusChanged { if (it.isFocused) onFocus() },
             maxLines = 4,
             colors = TextFieldDefaults.colors(
                 focusedIndicatorColor = Color.Transparent,
