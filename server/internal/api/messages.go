@@ -25,6 +25,7 @@ type message struct {
 	Body       []byte     `json:"body"` // isteyen kişinin açabileceği kopya
 	CreatedAt  time.Time  `json:"created_at"`
 	ReadAt     *time.Time `json:"read_at"` // okunmadıysa null
+	Deleted    bool       `json:"deleted"` // herkesten silindi (body boş)
 }
 
 const maxBody = 64 << 10 // 64 KB
@@ -69,6 +70,35 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	go s.hub.send(req.ReceiverID, event{Type: "message", Message: &forReceiver})
 }
 
+// DELETE /messages/{id}: herkesten sil. Şifreli içerik sunucudan da silinir.
+func (s *Server) deleteMessage(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "invalid id", http.StatusBadRequest)
+		return
+	}
+
+	m := message{ID: id, SenderID: userID(r), Body: []byte{}, Deleted: true}
+	err = s.db.QueryRow(r.Context(),
+		`UPDATE messages SET deleted = true, body_for_receiver = '', body_for_sender = ''
+		  WHERE id = $1 AND sender_id = $2
+		 RETURNING receiver_id, created_at, read_at`,
+		id, m.SenderID, // sadece kendi mesajım
+	).Scan(&m.ReceiverID, &m.CreatedAt, &m.ReadAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		slog.Error("delete message", "err", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, m)
+	go s.hub.send(m.ReceiverID, event{Type: "update", Message: &m})
+}
+
 // GET /messages?with={id}&after={id}: iki kişi arasındaki mesajlar.
 func (s *Server) listMessages(w http.ResponseWriter, r *http.Request) {
 	me := userID(r)
@@ -89,7 +119,7 @@ func (s *Server) listMessages(w http.ResponseWriter, r *http.Request) {
 	rows, _ := s.db.Query(r.Context(),
 		`SELECT id, sender_id, receiver_id,
 		        CASE WHEN sender_id = $1 THEN body_for_sender ELSE body_for_receiver END,
-		        created_at, read_at
+		        created_at, read_at, deleted
 		   FROM messages
 		  WHERE ((sender_id = $1 AND receiver_id = $2) OR (sender_id = $2 AND receiver_id = $1))
 		    AND id > $3

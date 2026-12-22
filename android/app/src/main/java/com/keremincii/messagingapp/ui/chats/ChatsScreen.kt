@@ -46,6 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.keremincii.messagingapp.ui.formatTime
+import com.keremincii.messagingapp.ui.rememberPhotoPicker
+import com.keremincii.messagingapp.ui.stories.StoryRow
 import com.keremincii.messagingapp.ui.theme.Green
 import com.keremincii.messagingapp.ui.theme.TickBlue
 import com.keremincii.messagingapp.ui.theme.appBarColors
@@ -57,7 +59,9 @@ fun ChatsScreen(
     onOpenChat: (userId: Long) -> Unit,
     onNewChat: () -> Unit,
     onProfile: () -> Unit,
+    onOpenStory: (userId: Long) -> Unit,
 ) {
+    val pickStory = rememberPhotoPicker(vm::addStory)
     // Ekran her göründüğünde (ör. sohbetten geri dönünce) listeyi yenile.
     LaunchedEffect(Unit) { vm.refresh() }
 
@@ -85,17 +89,22 @@ fun ChatsScreen(
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            when {
-                vm.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                vm.rows.isEmpty() -> Text(
-                    "Henüz sohbet yok.\nSağ alttaki butona basıp birini bul.",
-                    Modifier.align(Alignment.Center),
-                )
-                else -> LazyColumn { // sadece görünen satırları çizer
-                    items(vm.rows, key = { it.userId }) { row ->
-                        ChatRowItem(row, onClick = { onOpenChat(row.userId) })
-                        HorizontalDivider(Modifier.padding(start = 80.dp))
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            StoryRow(vm.stories, vm.myId, vm.sendingStory, onAdd = pickStory, onOpen = onOpenStory)
+            vm.error?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) }
+            HorizontalDivider()
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    vm.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    vm.rows.isEmpty() -> Text(
+                        "Henüz sohbet yok.\nSağ alttaki butona basıp birini bul.",
+                        Modifier.align(Alignment.Center),
+                    )
+                    else -> LazyColumn { // sadece görünen satırları çizer
+                        items(vm.rows, key = { it.userId }) { row ->
+                            ChatRowItem(row, typing = row.userId in vm.typing, onClick = { onOpenChat(row.userId) })
+                            HorizontalDivider(Modifier.padding(start = 80.dp))
+                        }
                     }
                 }
             }
@@ -104,7 +113,7 @@ fun ChatsScreen(
 }
 
 @Composable
-private fun ChatRowItem(row: ChatRow, onClick: () -> Unit) {
+private fun ChatRowItem(row: ChatRow, typing: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -124,7 +133,7 @@ private fun ChatRowItem(row: ChatRow, onClick: () -> Unit) {
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (row.lastFromMe) {
+                if (row.lastFromMe && !typing) {
                     Icon(
                         if (row.lastRead) Icons.Filled.DoneAll else Icons.Filled.Done,
                         contentDescription = null,
@@ -134,8 +143,8 @@ private fun ChatRowItem(row: ChatRow, onClick: () -> Unit) {
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(
-                    row.lastText, Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    if (typing) "yazıyor…" else row.lastText, Modifier.weight(1f),
+                    color = if (typing) Green else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (row.unread > 0) UnreadBadge(row.unread)
             }

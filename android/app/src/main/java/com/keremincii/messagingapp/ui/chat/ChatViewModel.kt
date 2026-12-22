@@ -1,10 +1,8 @@
 package com.keremincii.messagingapp.ui.chat
 
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -17,12 +15,12 @@ import com.keremincii.messagingapp.data.Realtime
 import com.keremincii.messagingapp.data.SendRequest
 import com.keremincii.messagingapp.data.VoicePlayer
 import com.keremincii.messagingapp.data.VoiceRecorder
+import com.keremincii.messagingapp.data.local.MessageEntity
 import com.keremincii.messagingapp.data.local.UserEntity
 import kotlinx.coroutines.Dispatchers
 import com.keremincii.messagingapp.data.runSuspendCatching
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.withContext
@@ -34,6 +32,9 @@ data class Bubble(
     val mine: Boolean,
     val time: String,
     val read: Boolean,
+    val deleted: Boolean,
+    val reactions: List<String>, // en fazla iki: benim ve karşı tarafın
+    val myReaction: String,
 )
 
 class ChatViewModel(
@@ -59,6 +60,11 @@ class ChatViewModel(
     var error by mutableStateOf<String?>(null)
         private set
 
+    var typing by mutableStateOf(false) // karşı taraf yazıyor mu
+        private set
+    var replyingTo by mutableStateOf<Bubble?>(null) // yanıtlanan mesaj
+        private set
+
     var recordingSeconds by mutableStateOf<Int?>(null) // null: kayıt yok
         private set
     var playingId by mutableStateOf<Long?>(null) // şu an çalan ses
@@ -69,31 +75,22 @@ class ChatViewModel(
     private val decrypted = HashMap<Long, Content>() // çözülmüş mesajlar önbelleği
     // Çözülmüş fotoğraflar: kaydırınca tekrar tekrar indirip çözmeyelim.
     private val images = HashMap<Long, ImageBitmap>()
+    private var lastIncoming = 0L // karşı taraftan gelen son mesaj
     private var lastReadSent = 0L
+    private var lastTypingSent = 0L
 
     init {
         repo.openPeer = otherId
 
         viewModelScope.launch { repo.user(otherId).collect { other = it } }
         viewModelScope.launch {
-            repo.messages(otherId).map { list ->
-                list.map { m ->
-                    Bubble(
-                        id = m.id,
-                        content = decrypted.getOrPut(m.id) {
-                            runCatching { Content.decode(crypto.decrypt(m.body)) }
-                                .getOrDefault(Content.Text("🔒 Bu mesaj çözülemedi"))
-                        },
-                        mine = m.senderId == myId,
-                        time = m.createdAt,
-                        read = m.readAt != null,
-                    )
-                }
-            }.collect {
-                bubbles = it
+            repo.messages(otherId).collect { list ->
+                bubbles = toBubbles(list)
+                lastIncoming = list.lastOrNull { it.senderId == otherId }?.id ?: 0
                 markRead()
             }
         }
+        viewModelScope.launch { repo.typing.collect { typing = otherId in it } }
         viewModelScope.launch { // bağlanınca güncelle
             realtime.connected.collect { connected ->
                 if (connected) runSuspendCatching {
@@ -107,15 +104,78 @@ class ChatViewModel(
         }
     }
 
+    // Mesajları çöz; tepkiler ayrı balon olmaz, ait oldukları mesaja eklenir
+    private fun toBubbles(list: List<MessageEntity>): List<Bubble> {
+        val contents = list.associate { m ->
+            m.id to if (m.deleted) Content.Text(Content.DELETED) else decrypted.getOrPut(m.id) {
+                runCatching { Content.decode(crypto.decrypt(m.body)) }
+                    .getOrDefault(Content.Text("🔒 Bu mesaj çözülemedi"))
+            }
+        }
+        val reactions = HashMap<Long, MutableMap<Long, String>>() // mesaj -> (kişi -> emoji)
+        list.forEach { m ->
+            val c = contents[m.id]
+            if (c is Content.Reaction) reactions.getOrPut(c.to) { mutableMapOf() }[m.senderId] = c.emoji // son tepki geçerli
+        }
+        return list.filter { contents[it.id] !is Content.Reaction }.map { m ->
+            Bubble(
+                id = m.id,
+                content = contents.getValue(m.id),
+                mine = m.senderId == myId,
+                time = m.createdAt,
+                read = m.readAt != null,
+                deleted = m.deleted,
+                reactions = reactions[m.id]?.values?.filter { it.isNotEmpty() }.orEmpty(),
+                myReaction = reactions[m.id]?.get(myId).orEmpty(),
+            )
+        }
+    }
+
+    // Yazarken en fazla 2 saniyede bir "yazıyor" haberi gönder
     fun onInputChange(value: String) {
+        if (value != input && value.isNotBlank() && System.currentTimeMillis() - lastTypingSent > 2000) {
+            lastTypingSent = System.currentTimeMillis()
+            repo.sendTyping(otherId)
+        }
         input = value
+    }
+
+    fun startReply(b: Bubble) {
+        replyingTo = b
+    }
+
+    fun cancelReply() {
+        replyingTo = null
+    }
+
+    // Tepki de şifreli bir mesajdır; aynı emojiye tekrar basınca geri alınır
+    fun react(b: Bubble, emoji: String) {
+        sendContent { Content.Reaction(if (b.myReaction == emoji) "" else emoji, b.id) }
+    }
+
+    // Herkesten sil
+    fun delete(b: Bubble) {
+        viewModelScope.launch {
+            runSuspendCatching { repo.deleteMessage(b.id) }
+                .onSuccess {
+                    error = null
+                    if (replyingTo?.id == b.id) replyingTo = null
+                }
+                .onFailure { error = "Silinemedi, internet bağlantını kontrol et." }
+        }
     }
 
     // Mesaj gönder: alıcı ve kendim için iki kez şifrele
     fun send() {
         val text = input.trim()
         if (text.isEmpty()) return
-        sendContent { Content.Text(text) }.invokeOnCompletion { if (error == null) input = "" }
+        val reply = replyingTo
+        sendContent { if (reply == null) Content.Text(text) else Content.Reply(text, reply.id) }.invokeOnCompletion {
+            if (error == null) {
+                input = ""
+                replyingTo = null
+            }
+        }
     }
 
     // Fotoğraf gönderme: küçült, AES ile şifrele, yükle, anahtarı mesajla gönder
@@ -235,17 +295,12 @@ class ChatViewModel(
     suspend fun loadImage(img: Content.Image): ImageBitmap? {
         images[img.id]?.let { return it }
         return runSuspendCatching {
-            val sealed = repo.attachment(img.id)
-            withContext(Dispatchers.Default) {
-                val jpeg = Photos.open(sealed, img.key)
-                BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size).asImageBitmap()
-            }
+            repo.openPhoto(img)
         }.getOrNull()?.also { images[img.id] = it }
     }
 
     /** Karşı tarafın bana attığı son mesaja kadar "okudum" de. */
     private fun markRead() {
-        val lastIncoming = bubbles.lastOrNull { !it.mine }?.id ?: return
         if (lastIncoming <= lastReadSent) return
         lastReadSent = lastIncoming
         viewModelScope.launch { repo.markRead(otherId, lastIncoming) }

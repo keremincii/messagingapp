@@ -24,7 +24,7 @@ import okhttp3.WebSocketListener
 /** Sunucudan WebSocket ile gelen olay (Go'daki event struct'ı). */
 @Serializable
 data class ServerEvent(
-    val type: String, // "message" | "read" | "presence"
+    val type: String, // "message" | "update" | "read" | "presence" | "typing" | "story"
     val message: Message? = null,
     @SerialName("user_id") val userId: Long = 0,
     @SerialName("up_to") val upTo: Long = 0,
@@ -36,7 +36,7 @@ data class ServerEvent(
 private data class ClientEvent(
     val type: String,
     val with: Long,
-    @SerialName("up_to") val upTo: Long,
+    @SerialName("up_to") val upTo: Long = 0,
 )
 
 // WebSocket: anlık mesaj, kopunca 1-30 sn bekleyip tekrar bağlanır
@@ -80,6 +80,11 @@ class Realtime(
     /** "with kullanıcısının upTo'ya kadarki mesajlarını okudum." */
     fun sendRead(with: Long, upTo: Long) {
         socket?.send(json.encodeToString(ClientEvent.serializer(), ClientEvent("read", with, upTo)))
+    }
+
+    /** "with kullanıcısına yazıyorum." */
+    fun sendTyping(with: Long) {
+        socket?.send(json.encodeToString(ClientEvent.serializer(), ClientEvent("typing", with)))
     }
 
     private inner class Listener(private val closed: CompletableDeferred<Unit>) : WebSocketListener() {

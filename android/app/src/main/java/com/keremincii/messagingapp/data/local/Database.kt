@@ -37,6 +37,7 @@ data class MessageEntity(
     val body: ByteArray,   // bu cihazın açabileceği şifreli kopya
     val createdAt: String,
     val readAt: String?,
+    val deleted: Boolean,
 )
 
 @Entity(tableName = "chats")
@@ -60,7 +61,7 @@ interface ChatDao {
         """
         SELECT u.*,
                m.id AS m_id, m.peerId AS m_peerId, m.senderId AS m_senderId,
-               m.body AS m_body, m.createdAt AS m_createdAt, m.readAt AS m_readAt,
+               m.body AS m_body, m.createdAt AS m_createdAt, m.readAt AS m_readAt, m.deleted AS m_deleted,
                c.unread
           FROM chats c
           JOIN users u ON u.id = c.peerId
@@ -76,6 +77,10 @@ interface ChatDao {
     @Query("SELECT * FROM users WHERE id = :id")
     fun user(id: Long): Flow<UserEntity?>
 
+
+    // Sohbet ettiğim kişiler (hikayemi görebilecekler)
+    @Query("SELECT u.* FROM users u JOIN chats c ON c.peerId = u.id")
+    suspend fun chatUsers(): List<UserEntity>
 
     @Query("UPDATE users SET online = 0")
     suspend fun setAllOffline()
@@ -119,7 +124,7 @@ interface ChatDao {
 
 @Database(
     entities = [UserEntity::class, MessageEntity::class, ChatEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

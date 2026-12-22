@@ -103,11 +103,11 @@ func (h *hub) closeAll() {
 
 // event, sunucudan telefona giden olay.
 type event struct {
-	Type string `json:"type"` // "message" | "read" | "presence"
+	Type string `json:"type"` // "message" | "update" | "read" | "presence" | "typing" | "story"
 
-	Message *message `json:"message,omitempty"` // message
+	Message *message `json:"message,omitempty"` // message: yeni, update: silinen mesaj
 
-	UserID   int64      `json:"user_id,omitempty"`   // read: okuyan, presence: durumu değişen
+	UserID   int64      `json:"user_id,omitempty"`   // read: okuyan, presence: durumu değişen, typing: yazan, story: paylaşan
 	UpTo     int64      `json:"up_to,omitempty"`     // read: bu id'ye kadar okundu
 	Online   *bool      `json:"online,omitempty"`    // presence
 	LastSeen *time.Time `json:"last_seen,omitempty"` // presence (çevrimdışı olunca)
@@ -115,7 +115,7 @@ type event struct {
 
 // clientEvent, telefondan sunucuya gelen olay.
 type clientEvent struct {
-	Type string `json:"type"`  // şimdilik sadece "read"
-	With int64  `json:"with"`  // kimin mesajlarını okudum
-	UpTo int64  `json:"up_to"` // hangi id'ye kadar
+	Type string `json:"type"`  // "read" | "typing"
+	With int64  `json:"with"`  // read: kimin mesajlarını okudum, typing: kime yazıyorum
+	UpTo int64  `json:"up_to"` // read: hangi id'ye kadar
 }

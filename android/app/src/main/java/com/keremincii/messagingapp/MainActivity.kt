@@ -29,6 +29,8 @@ import com.keremincii.messagingapp.ui.register.RegisterScreen
 import com.keremincii.messagingapp.ui.register.RegisterViewModel
 import com.keremincii.messagingapp.ui.search.SearchScreen
 import com.keremincii.messagingapp.ui.search.SearchViewModel
+import com.keremincii.messagingapp.ui.stories.StoryScreen
+import com.keremincii.messagingapp.ui.stories.StoryViewModel
 import com.keremincii.messagingapp.ui.theme.MessagingAppTheme
 
 class MainActivity : ComponentActivity() {
@@ -59,10 +61,18 @@ class MainActivity : ComponentActivity() {
                         composable("chats") {
                             // Kayıtlı kullanıcı buraya ilk geldiğinde anlık bağlantıyı aç.
                             ChatsScreen(
-                                vm = vm { ChatsViewModel(app.repo, app.crypto, app.realtime, app.session.userId) },
+                                vm = vm { ChatsViewModel(app.repo, app.crypto, app.realtime, app.photos, app.session.userId) },
                                 onOpenChat = { id -> nav.navigate("chat/$id") },
                                 onNewChat = { nav.navigate("search") },
                                 onProfile = { nav.navigate("profile") },
+                                onOpenStory = { id -> nav.navigate("story/$id") },
+                            )
+                        }
+                        composable("story/{userId}", arguments = listOf(navArgument("userId") { type = NavType.LongType })) { entry ->
+                            val userId = entry.arguments!!.getLong("userId")
+                            StoryScreen(
+                                vm = vm { StoryViewModel(app.repo, app.crypto, userId, app.session.userId) },
+                                onClose = { nav.popBackStack("chats", inclusive = false) },
                             )
                         }
                         composable("profile") {

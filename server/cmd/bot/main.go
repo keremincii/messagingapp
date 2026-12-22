@@ -182,6 +182,13 @@ func (b *bot) reply(ctx context.Context, ws *websocket.Conn, m *message) error {
 		return err
 	}
 
+	if reply == nil {
+		return nil // tepkiye cevap yazma
+	}
+	if err := wsjson.Write(ctx, ws, map[string]any{"type": "typing", "with": m.SenderID}); err != nil {
+		return err
+	}
+
 	// Göndereni bul, cevabı onun ve kendi anahtarımla şifrele.
 	var sender struct {
 		PublicKey []byte `json:"public_key"`
@@ -206,7 +213,7 @@ func (b *bot) reply(ctx context.Context, ws *websocket.Conn, m *message) error {
 		return err
 	}
 
-	time.Sleep(time.Second)
+	time.Sleep(2 * time.Second) // "yazıyor…" görünsün
 	if err := b.call("POST", "/messages", map[string]any{
 		"receiver_id": m.SenderID, "body_for_receiver": forReceiver, "body_for_sender": forSender,
 	}, nil); err != nil {
@@ -218,8 +225,10 @@ func (b *bot) reply(ctx context.Context, ws *websocket.Conn, m *message) error {
 
 // Android'deki Content ile aynı işaretler: mesajın ilk karakteri türünü söyler.
 const (
-	markImage = 0x01
-	markAudio = 0x02
+	markImage    = 0x01
+	markAudio    = 0x02
+	markReply    = 0x04
+	markReaction = 0x05
 )
 
 // fileRef, şifreli bir dosyanın (fotoğraf ya da ses) numarası ve anahtarı.
@@ -252,6 +261,16 @@ func (b *bot) answer(text []byte) ([]byte, error) {
 			return nil, err
 		}
 		return fmt.Appendf(nil, "🤖 Fotoğrafı aldım ve çözdüm: %dx%d, %d KB", cfg.Width, cfg.Height, len(data)/1024), nil
+	case markReaction:
+		return nil, nil
+	case markReply:
+		var r struct {
+			Text string `json:"text"`
+		}
+		if err := json.Unmarshal(text[1:], &r); err != nil {
+			return nil, err
+		}
+		return []byte("🤖 Yanıtını aldım: " + r.Text), nil
 	default:
 		return []byte("🤖 Aldım: " + string(text)), nil
 	}

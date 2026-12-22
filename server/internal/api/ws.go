@@ -84,6 +84,8 @@ func (s *Server) handleClientEvent(ctx context.Context, me int64, in clientEvent
 	switch in.Type {
 	case "read":
 		s.markRead(ctx, me, in.With, in.UpTo)
+	case "typing": // kaydedilmez, sadece iletilir
+		s.hub.send(in.With, event{Type: "typing", UserID: me})
 	}
 }
 

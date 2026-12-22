@@ -9,7 +9,9 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
+import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -42,6 +44,18 @@ interface Api {
 
     @POST("messages")
     suspend fun send(@Body req: SendRequest): Message
+
+    @DELETE("messages/{id}")
+    suspend fun deleteMessage(@Path("id") id: Long): Message
+
+    @GET("stories")
+    suspend fun stories(): List<Story>
+
+    @POST("stories")
+    suspend fun createStory(@Body req: StoryRequest): Response<Unit>
+
+    @DELETE("stories/{id}")
+    suspend fun deleteStory(@Path("id") id: Long): Response<Unit>
 
     /** Dosyayı (şifreli fotoğraf/ses, profil fotoğrafı) ham bayt olarak yükler. */
     @POST("attachments")
@@ -90,6 +104,29 @@ data class Message(
     @Serializable(Base64Bytes::class) val body: ByteArray,
     @SerialName("created_at") val createdAt: String,
     @SerialName("read_at") val readAt: String? = null,
+    val deleted: Boolean = false, // herkesten silindi
+)
+
+@Serializable
+data class Story(
+    val id: Long,
+    @SerialName("user_id") val userId: Long,
+    @SerialName("display_name") val displayName: String,
+    @SerialName("avatar_id") val avatarId: Long? = null,
+    @Serializable(Base64Bytes::class) val body: ByteArray, // fotoğrafın anahtarı, bana şifreli
+    @SerialName("created_at") val createdAt: String,
+)
+
+@Serializable
+data class StoryKey(
+    @SerialName("user_id") val userId: Long,
+    @Serializable(Base64Bytes::class) val body: ByteArray,
+)
+
+@Serializable
+data class StoryRequest(
+    @SerialName("attachment_id") val attachmentId: Long,
+    val keys: List<StoryKey>,
 )
 
 @Serializable

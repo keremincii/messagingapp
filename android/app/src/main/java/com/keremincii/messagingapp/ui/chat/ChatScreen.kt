@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -46,6 +48,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
@@ -99,6 +102,19 @@ import com.keremincii.messagingapp.ui.theme.appBarColors
 fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
     val listState = rememberLazyListState()
 
+    fun nameOf(b: Bubble) = if (b.mine) "Sen" else vm.other?.name.orEmpty()
+
+    // Silmeden önce sor
+    var deleting by remember { mutableStateOf<Bubble?>(null) }
+    deleting?.let { b ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Mesaj herkesten silinsin mi?") },
+            confirmButton = { TextButton(onClick = { deleting = null; vm.delete(b) }) { Text("Sil") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Vazgeç") } },
+        )
+    }
+
     // Yeni mesaj gelince en alta kaydır.
     LaunchedEffect(vm.bubbles.size) {
         if (vm.bubbles.isNotEmpty()) listState.animateScrollToItem(vm.bubbles.lastIndex)
@@ -120,7 +136,7 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
                         Column {
                             Text(user?.name ?: "…", style = MaterialTheme.typography.titleMedium)
                             if (user != null) Text(
-                                subtitle(user.online, user.lastSeen, user.status),
+                                if (vm.typing) "yazıyor…" else subtitle(user.online, user.lastSeen, user.status),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -140,7 +156,17 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
             ) {
                 item { E2ENotice() }
-                items(vm.bubbles, key = { it.id }) { BubbleItem(it, vm::loadImage, vm.playingId, vm::togglePlay) }
+                items(vm.bubbles, key = { it.id }) { b ->
+                    // Yanıtsa alıntılanan mesajı bul
+                    val quoted = (b.content as? Content.Reply)?.let { r -> vm.bubbles.find { it.id == r.to } }
+                    BubbleItem(
+                        b, vm::loadImage, vm.playingId, vm::togglePlay,
+                        quote = quoted?.let { nameOf(it) to Content.preview(it.content) },
+                        onReact = { vm.react(b, it) },
+                        onReply = { vm.startReply(b) },
+                        onDelete = { deleting = b },
+                    )
+                }
             }
             vm.error?.let {
                 Text(it, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error)
@@ -174,6 +200,7 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
                 Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error,
             )
 
+            vm.replyingTo?.let { ReplyBar(nameOf(it), Content.preview(it.content), onCancel = vm::cancelReply) }
             val seconds = vm.recordingSeconds
             if (seconds != null) RecordingBar(seconds, onCancel = vm::cancelRecording, onSend = vm::sendVoice)
             else InputBar(
@@ -229,7 +256,12 @@ private fun BubbleItem(
     loadImage: suspend (Content.Image) -> ImageBitmap?,
     playingId: Long?,
     onPlay: (Content.Audio) -> Unit,
+    quote: Pair<String, String>?,
+    onReact: (String) -> Unit,
+    onReply: () -> Unit,
+    onDelete: () -> Unit,
 ) {
+    var menu by remember { mutableStateOf(false) }
     val p = LocalChatPalette.current
     Row(
         Modifier.fillMaxWidth(),
@@ -239,15 +271,29 @@ private fun BubbleItem(
             Modifier
                 .widthIn(max = 300.dp)
                 .clip(RoundedCornerShape(12.dp))
+                .combinedClickable(onLongClick = { menu = !b.deleted }, onClick = {}) // basılı tutunca menü
                 .background(if (b.mine) p.myBubble else p.theirBubble)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
+            MessageMenu(
+                open = menu, mine = b.mine,
+                onDismiss = { menu = false },
+                onReact = { menu = false; onReact(it) },
+                onReply = { menu = false; onReply() },
+                onDelete = { menu = false; onDelete() },
+            )
             when (val c = b.content) {
-                is Content.Text -> Text(c.text, color = p.bubbleText)
+                is Content.Text -> Text(c.text, color = if (b.deleted) p.meta else p.bubbleText)
+                is Content.Reply -> {
+                    Quote(quote?.first ?: "Mesaj", quote?.second ?: "Bulunamadı")
+                    Text(c.text, color = p.bubbleText)
+                }
+                is Content.Reaction -> {} // balon olmaz, mesajın altında görünür
                 is Content.Image -> EncryptedImage(c, loadImage)
                 is Content.Audio -> VoiceMessage(c, playing = playingId == c.id, onClick = { onPlay(c) })
             }
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                if (b.reactions.isNotEmpty() && !b.deleted) Text(b.reactions.joinToString(""), Modifier.padding(end = 6.dp))
                 Text(formatTime(b.time), style = MaterialTheme.typography.labelSmall, color = p.meta)
                 if (b.mine) {
                     Spacer(Modifier.width(4.dp))
