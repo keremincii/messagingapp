@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -29,6 +33,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
@@ -51,9 +56,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,7 +93,7 @@ import com.keremincii.messagingapp.ui.theme.LocalChatPalette
 import com.keremincii.messagingapp.ui.theme.TickBlue
 import com.keremincii.messagingapp.ui.theme.appBarColors
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 // Composable ekran
 fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
@@ -142,8 +148,19 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
             if (vm.sending) LinearProgressIndicator(Modifier.fillMaxWidth())
             val pickPhoto = rememberPhotoPicker(vm::sendPhoto) // kamera ya da galeri
             var showEmojis by remember { mutableStateOf(false) }
-            val focus = LocalFocusManager.current
+            val focus = remember { FocusRequester() }
+            val keyboard = LocalSoftwareKeyboardController.current
+            val keyboardOpen = WindowInsets.isImeVisible
+            LaunchedEffect(keyboardOpen) { if (keyboardOpen) showEmojis = false } // klavye açılınca emojileri kapat
             BackHandler(enabled = showEmojis) { showEmojis = false }
+
+            // Yazı ve imlecin yeri
+            var field by remember { mutableStateOf(TextFieldValue(vm.input, TextRange(vm.input.length))) }
+            if (field.text != vm.input) field = TextFieldValue(vm.input, TextRange(vm.input.length))
+            fun setField(value: TextFieldValue) {
+                field = value
+                vm.onInputChange(value.text)
+            }
 
             // Mikrofon izni ilk kullanımda sorulur
             val context = LocalContext.current
@@ -160,16 +177,17 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
             val seconds = vm.recordingSeconds
             if (seconds != null) RecordingBar(seconds, onCancel = vm::cancelRecording, onSend = vm::sendVoice)
             else InputBar(
-                text = vm.input,
+                field = field,
+                focus = focus,
                 enabled = vm.other != null && !vm.sending,
-                onChange = vm::onInputChange,
+                onChange = ::setField,
                 onSend = vm::send,
                 emojisOpen = showEmojis,
                 onEmoji = {
                     showEmojis = !showEmojis
-                    if (showEmojis) focus.clearFocus() // klavyeyi kapat
+                    focus.requestFocus() // imleç hep görünsün
+                    if (showEmojis) keyboard?.hide() else keyboard?.show()
                 },
-                onFocus = { showEmojis = false }, // klavye açılınca emojileri kapat
                 onMic = {
                     if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                         micDenied = false
@@ -178,7 +196,11 @@ fun ChatScreen(vm: ChatViewModel, onBack: () -> Unit) {
                 },
                 onAttach = pickPhoto,
             )
-            if (showEmojis && seconds == null) EmojiPanel(onPick = { vm.onInputChange(vm.input + it) })
+            if (showEmojis && seconds == null) EmojiPanel(onPick = { emoji ->
+                // Emojiyi imlecin olduğu yere ekle
+                val at = field.selection
+                setField(TextFieldValue(field.text.replaceRange(at.min, at.max, emoji), TextRange(at.min + emoji.length)))
+            })
         }
     }
 }
@@ -313,19 +335,17 @@ private fun EmojiPanel(onPick: (String) -> Unit) {
 
 @Composable
 private fun InputBar(
-    text: String,
+    field: TextFieldValue,
+    focus: FocusRequester,
     enabled: Boolean,
-    onChange: (String) -> Unit,
+    onChange: (TextFieldValue) -> Unit,
     onSend: () -> Unit,
     onAttach: () -> Unit,
     emojisOpen: Boolean,
     onEmoji: () -> Unit,
-    onFocus: () -> Unit,
     onMic: () -> Unit,
 ) {
-    // Emoji eklenince imleç mesajın sonuna gitsin
-    var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
-    if (field.text != text) field = TextFieldValue(text, TextRange(text.length))
+    val text = field.text
     Row(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -335,15 +355,17 @@ private fun InputBar(
         }
         IconButton(onClick = onEmoji, enabled = enabled) {
             Icon(
-                Icons.Filled.EmojiEmotions, contentDescription = "Emoji",
-                tint = if (emojisOpen) Green else LocalChatPalette.current.meta,
+                if (emojisOpen) Icons.Filled.Keyboard else Icons.Filled.EmojiEmotions,
+                contentDescription = if (emojisOpen) "Klavye" else "Emoji",
+                tint = LocalChatPalette.current.meta,
             )
         }
         TextField(
             value = field,
-            onValueChange = { field = it; onChange(it.text) },
+            onValueChange = onChange,
+            keyboardOptions = KeyboardOptions(showKeyboardOnFocus = false), // klavye sadece dokununca açılsın
             placeholder = { Text("Mesaj") },
-            modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).onFocusChanged { if (it.isFocused) onFocus() },
+            modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).focusRequester(focus),
             maxLines = 4,
             colors = TextFieldDefaults.colors(
                 focusedIndicatorColor = Color.Transparent,
